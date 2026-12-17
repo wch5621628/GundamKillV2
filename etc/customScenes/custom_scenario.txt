@@ -1,4 +1,3 @@
 
-setPile:263,262,261,260,259,258,257,256
-general:VIRTUE role:rebel maxhp:4 hp:1 draw:0 hand:231,245,123,31,36,0 
-general:select role:lord starter:true draw:0 
+general:00Q role:lord starter:true hp:1 
+general:PERFECT_STRIKE role:rebel 

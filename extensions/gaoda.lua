@@ -529,7 +529,7 @@ generalName2BGM = function(name)
 	math.random()
 	local bgms = {
 		{"BGM0", "IIVS"},
-		{"BGM1", "HARUTE", "ELSQ", "00QFS"},
+		{"BGM1", "00Q", "HARUTE", "ELSQ", "00QFS"},
 		{"BGM2", "CAG"},
 		{"BGM4", "X1"},
 		{"BGM"..math.random(5, 6), "BUILD_BURNING", "TRY_BURNING"},
@@ -564,6 +564,7 @@ generalName2BGM = function(name)
 		{"BGM37", "VVVI"},
 		{"BGM38", "SHAMBLO"},
 		{"BGM39", "VILLKISS", "ENRYUGO"},
+		{"BGM"..math.random(40, 41), "CORE"},
 		
 		{"BGM"..math.random(98, 99), "itemshow"}
 	}
@@ -780,6 +781,10 @@ saveRecord = function(player, record_type) --record_type: 0. +1 gameplay , 1. +1
 	if name2 == "NADLEEH" and player:getMark("zhenmao") > 0 then name2 = "VIRTUE" end
 	if name == "REBORNS_GUNDAM" then name = "REBORNS_CANNON" end
 	if name2 == "REBORNS_GUNDAM" then name2 = "REBORNS_CANNON" end
+	if name:startsWith("CORE") then
+		name = "CORE"
+		name2 = ""
+	end
 	
 	if record_type ~= 0 then -- record_type 1 or 2
 		t["Record"]["GameTimes"][1] = t["Record"]["GameTimes"][1] + 1
@@ -2255,16 +2260,16 @@ if lucky_card and sgs.Sanguosha:translate("gaoda") ~= "高达杀" then
 		math.random()
 		if os.date("%w") == "0" then
 			saveItem("Item", "Coin", 7)
-			--sgs.Alert
-			printCmdPrompt("【周日特别奖励】\n欢迎进入高达杀的世界\n恭喜你获得 7 枚G币！", ""--[["欢迎进入高达杀的世界"]], true)
+			sgs.Alert("【周日特别奖励】\n欢迎进入高达杀的世界\n恭喜你获得 7 枚G币！")
+			--printCmdPrompt("【周日特别奖励】\n欢迎进入高达杀的世界\n恭喜你获得 7 枚G币！", ""--[["欢迎进入高达杀的世界"]], true)
 		elseif math.random(1, 100) <= 60 then
 			saveItem("Item", "Coin", 1)
-			--sgs.Alert
-			printCmdPrompt("【每日奖励】\n欢迎进入高达杀的世界\n恭喜你获得 1 枚G币！", ""--[["欢迎进入高达杀的世界"]], true)
+			sgs.Alert("【每日奖励】\n欢迎进入高达杀的世界\n恭喜你获得 1 枚G币！")
+			--printCmdPrompt("【每日奖励】\n欢迎进入高达杀的世界\n恭喜你获得 1 枚G币！", ""--[["欢迎进入高达杀的世界"]], true)
 		else
 			saveItem("Item", "Coin", 5)
-			--sgs.Alert
-			printCmdPrompt("【每日奖励】\n欢迎进入高达杀的世界\n你今天的运气真好！\n恭喜你获得 5 枚G币！", ""--[["欢迎进入高达杀的世界"]], true)
+			sgs.Alert("【每日奖励】\n欢迎进入高达杀的世界\n你今天的运气真好！\n恭喜你获得 5 枚G币！")
+			--printCmdPrompt("【每日奖励】\n欢迎进入高达杀的世界\n你今天的运气真好！\n恭喜你获得 5 枚G币！", ""--[["欢迎进入高达杀的世界"]], true)
 		end
 	end
 	
@@ -2281,8 +2286,8 @@ if lucky_card and sgs.Sanguosha:translate("gaoda") ~= "高达杀" then
 		if type(_date) ~= "number" or _date < 0 or _date > today then
 			t["Daily"][1] = today
 			writeData(t)
-			--sgs.Alert
-			printCmdPrompt("温馨提示：\n文明游戏，不要改存档哦～")
+			sgs.Alert("温馨提示：\n文明游戏，不要改存档哦～")
+			--printCmdPrompt("温馨提示：\n文明游戏，不要改存档哦～")
 		elseif _date < today then
 			t["Daily"][1] = today
 			writeData(t)
@@ -2389,17 +2394,40 @@ zabingcard = sgs.CreateSkillCard{
 	about_to_use = function(self, room, use)
 		local source = use.from
 		local zb = source:property("zabing"):toString()
-		if zb == "" then
+		-- 核心高达
+		if source:getGeneralName():startsWith("CORE") or zb == "" then
 			zb = self:getUserString()
 		end
 		if zb ~= "" then
-			local general_name = room:askForGeneral(source, source:getGeneralName() .. "+" .. zb)
+			local general_name
+			-- 核心高达
+			if source:getGeneralName():startsWith("CORE") then
+				local armor1 = source:getGeneralName():split("_")[2]
+				if armor1 ~= nil then
+					armor1 = armor1.."_ARMOR"
+					zb = string.gsub(zb, armor1, armor1.."_DISABLED", 1)
+				end
+				local armor2 = source:getGeneral2Name()
+				if armor2 ~= "" then
+					zb = string.gsub(zb, armor2, armor2.."_DISABLED", 1)
+				end
+				general_name = room:askForGeneral(source, zb)
+				if general_name:endsWith("DISABLED") then
+					return false
+				end
+			else
+				general_name = room:askForGeneral(source, source:getGeneralName() .. "+" .. zb)
+			end
 			if general_name and string.find(zb, general_name) then
 				room:setPlayerFlag(source, "zabing_used")
-				local hp = sgs.Sanguosha:getGeneral(general_name):getMaxHp()
-				room:setPlayerMark(source, "@zb_full" .. hp .. "_use" .. hp, 1)
-				if source:property("zabing"):toString() == "" then
-					room:setPlayerProperty(source, "zabing", sgs.QVariant(general_name))
+				-- 核心高达
+				if source:getGeneralName():startsWith("CORE") then
+				else
+					local hp = sgs.Sanguosha:getGeneral(general_name):getMaxHp()
+					room:setPlayerMark(source, "@zb_full" .. hp .. "_use" .. hp, 1)
+					if source:property("zabing"):toString() == "" then
+						room:setPlayerProperty(source, "zabing", sgs.QVariant(general_name))
+					end
 				end
 				local log = sgs.LogMessage()
 				log.type = "#zabing"
@@ -2407,19 +2435,26 @@ zabingcard = sgs.CreateSkillCard{
 				log.arg = general_name
 				room:sendLog(log)
 				local maxhp = source:getMaxHp()
+				local hp = source:getHp()
 				room:changeHero(source, general_name, false, false, true, false)
 				room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
+				room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
+				-- 核心高达
+				if source:getGeneralName():startsWith("CORE") then
+					local data = sgs.QVariant(general_name.."+CORE_CHANGE")
+					room:getThread():trigger(sgs.NonTrigger, room, source, data)
+				end
 			end
 		end
 	end
 }
 
+--[[ 支援机初版写法
 zabing = sgs.CreateZeroCardViewAsSkill{
 	name = "zabing&",
 	view_as = function(self)
 		local acard = zabingcard:clone()
 		local zbs = sgs.Self:property("zabing"):toString()
-		
 		if zbs == "" then			
 			local t = readData("Zabing")
 			
@@ -2462,6 +2497,72 @@ zabing = sgs.CreateZeroCardViewAsSkill{
 		return player:getGeneral2() == nil and can_invoke
 	end
 }
+]]
+
+-- 支援机第二版写法，支持核心高达独立技能描述
+zabing_tbl = {
+	name = "zabing&",
+	view_as = function(self)
+		local acard = zabingcard:clone()
+		-- 核心高达
+		if sgs.Self:getGeneralName():startsWith("CORE") then
+			local zb = {"MERCUONE_ARMOR", "VEETWO_ARMOR", "EARTHREE_ARMOR", "MARSFOUR_ARMOR", "JUPITIVE_ARMOR", "SATURNIX_ARMOR", "URAVEN_ARMOR", "NEPTEIGHT_ARMOR"}
+			acard:setUserString(table.concat(zb, "+"))
+		else
+			local zbs = sgs.Self:property("zabing"):toString()
+			if zbs == "" then			
+				local t = readData("Zabing")
+				
+				local zb = {}
+				for _,v in pairs(zb_list) do
+					if t["Zabing"][v] > 0 then
+						table.insert(zb, v)
+					end
+				end
+				
+				if #zb > 0 then
+					acard:setUserString(table.concat(zb, "+"))
+				end
+			end
+		end
+		return acard
+	end,
+	enabled_at_play = function(self, player)
+		-- 核心高达
+		if player:getGeneralName():startsWith("CORE") then
+			return not player:hasFlag("zabing_used")
+		end
+		
+		local zb = player:property("zabing"):toString()
+		
+		if zb ~= "" and player:getMark("zabing_record") == 0 then
+			player:setMark("zabing_record", 1)
+			saveItem("Zabing", zb, -1)
+		end
+		
+		local can_invoke = (zb ~= "")
+		
+		if can_invoke then
+			local hp = sgs.Sanguosha:getGeneral(zb):getMaxHp()
+			can_invoke = (player:getMark("@zb_full" .. hp .. "_use" .. hp) == 1 and not player:hasFlag("zabing_used"))
+		else			
+			local t = readData("Zabing")
+			
+			for k, v in pairs(t["Zabing"]) do
+				if v > 0 then
+					can_invoke = true
+					break
+				end
+			end
+		end
+		return player:getGeneral2() == nil and can_invoke
+	end
+}
+
+zabing = sgs.CreateZeroCardViewAsSkill(zabing_tbl)
+-- 核心高达
+zabing_tbl.name = "zabing_core&"
+zabing_core = sgs.CreateZeroCardViewAsSkill(zabing_tbl)
 
 function zbHpProcess(player)
 	local room = player:getRoom()
@@ -2478,8 +2579,10 @@ function zbHpProcess(player)
 				if cur == 1 then
 					room:setPlayerMark(player, "@zb_" .. s[2] .. "_re0", 1)
 					local maxhp = player:getMaxHp()
+					local hp = player:getHp()
 					room:changeHero(player, "", false, false, true, false)
 					room:setPlayerProperty(player, "maxhp", sgs.QVariant(maxhp))
+					room:setPlayerProperty(player, "hp", sgs.QVariant(hp))
 				else
 					room:setPlayerMark(player, "@zb_" .. s[2] .. "_use" .. (cur - 1), 1)
 				end
@@ -2510,16 +2613,27 @@ zabingrecord = sgs.CreateTriggerSkill{
 		local room = player:getRoom()
 		if event == sgs.EventPhaseStart then
 			if player:getPhase() == sgs.Player_Play then
-				if player:getGeneral2() == nil and player:getMark("Global_TurnCount") >= 2 and not player:hasSkill("zabing") then
-					room:attachSkillToPlayer(player, "zabing")
+				-- 核心高达
+				if player:getGeneralName():startsWith("CORE") then
+					if not player:hasSkill("zabing_core") then
+						room:attachSkillToPlayer(player, "zabing_core")
+					end
+				else
+					if player:getGeneral2() == nil and player:getMark("Global_TurnCount") >= 2 and not player:hasSkill("zabing") then
+						room:attachSkillToPlayer(player, "zabing")
+					end
+					zbHpProcess(player)
 				end
-				zbHpProcess(player)
 			end
 		else
-			local damage = data:toDamage()
-			for i = 1, damage.damage, 1 do
-				if player:getGeneral2() and player:property("zabing"):toString() ~= "" then
-					zbHpProcess(player)
+			-- 核心高达
+			if player:getGeneralName():startsWith("CORE") then
+			else
+				local damage = data:toDamage()
+				for i = 1, damage.damage, 1 do
+					if player:getGeneral2() and player:property("zabing"):toString() ~= "" then
+						zbHpProcess(player)
+					end
 				end
 			end
 		end
@@ -2539,7 +2653,7 @@ gdsdebug = sgs.CreateTriggerSkill{
 		local room = player:getRoom()
 		if room:getTag("gdsdebug"):toBool() then return false end
 		room:setTag("gdsdebug", sgs.QVariant(true))
-		local missed_events = {sgs.GameStart, sgs.DrawInitialCards, sgs.AfterDrawInitialCards}--小型场景未能触发的时机
+		local missed_events = {--[[sgs.GameStart, ]]sgs.DrawInitialCards, sgs.AfterDrawInitialCards}--小型场景未能触发的时机
 		for _,e in ipairs(missed_events) do
 			for _,p in sgs.qlist(room:getAlivePlayers()) do
 				room:getThread():trigger(e, room, p)
@@ -2569,6 +2683,7 @@ if not sgs.Sanguosha:getSkill("skinrecord") then skills:append(skinrecord) end
 if not sgs.Sanguosha:getSkill("luckyrecord") then skills:append(luckyrecord) end
 if not sgs.Sanguosha:getSkill("zyrecord") then skills:append(zyrecord) end
 if not sgs.Sanguosha:getSkill("zabing") then skills:append(zabing) end
+if not sgs.Sanguosha:getSkill("zabing_core") then skills:append(zabing_core) end -- 核心高达
 if not sgs.Sanguosha:getSkill("zabingrecord") then skills:append(zabingrecord) end
 if not sgs.Sanguosha:getSkill("gdsdebug") then skills:append(gdsdebug) end
 sgs.Sanguosha:addSkills(skills)
@@ -3061,13 +3176,17 @@ bianxingcard = sgs.CreateSkillCard{
 		if source:getGeneralName() == "ZETA_WR" or source:getGeneral2Name() == "ZETA_WR" then
 			room:broadcastSkillInvoke("bianxing", math.random(3, 4))
 			local maxhp = source:getMaxHp()
+			local hp = source:getHp()
 			room:changeHero(source, "ZETA", false, false, source:getGeneralName() ~= "ZETA_WR", true)
 			room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
+			room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
 		elseif source:getGeneralName() == "ZETA" or source:getGeneral2Name() == "ZETA" then
 			room:broadcastSkillInvoke("bianxing", math.random(1, 2))
 			local maxhp = source:getMaxHp()
+			local hp = source:getHp()
 			room:changeHero(source, "ZETA_WR", false, false, source:getGeneralName() ~= "ZETA", true)
 			room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
+			room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
 		end
 	end
 }
@@ -8128,9 +8247,7 @@ gelin = sgs.CreateTriggerSkill{
 	on_trigger = function(self, event, player, data)
 		local room = player:getRoom()
 		if event == sgs.GameStart then
-			if player:getPile("dan"):isEmpty() then
-				player:addToPile("dan", room:getNCards(10))
-			end
+			player:addToPile("dan", room:getNCards(10))
 		else
 			local resp = data:toCardResponse()
 			if resp.m_card:getSkillName() == self:objectName() and resp.m_card:isKindOf("Jink") then
@@ -10116,13 +10233,11 @@ dianhao = sgs.CreateTriggerSkill{
 	on_trigger = function(self, event, player, data)
 		local room = player:getRoom()
 		if event == sgs.GameStart then
-			if player:getMark("@battery") == 0 then
-				player:gainMark("@battery", 5)
-			end
+			player:gainMark("@battery", 4)
 		else
 			local recover = data:toRecover()
 			room:sendCompulsoryTriggerLog(player, self:objectName())
-			player:gainMark("@battery", math.min(recover.recover, 5 - player:getMark("@battery")))
+			player:gainMark("@battery", math.min(recover.recover, 4 - player:getMark("@battery")))
 		end
 	end
 }
@@ -13546,8 +13661,10 @@ jidongcard = sgs.CreateSkillCard{
 		if source:getGeneralName() == "REBORNS_CANNON" or source:getGeneral2Name() == "REBORNS_CANNON" then
 			room:broadcastSkillInvoke("jidong", math.random(3, 4))
 			local maxhp = source:getMaxHp()
+			local hp = source:getHp()
 			room:changeHero(source, "REBORNS_GUNDAM", false, false, source:getGeneralName() ~= "REBORNS_CANNON", true)
 			room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
+			room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
 		
 			if source:getMark("reborns_transam_used") > 0 then
 				room:removePlayerMark(source, "@reborns_transam")
@@ -13556,8 +13673,10 @@ jidongcard = sgs.CreateSkillCard{
 		elseif source:getGeneralName() == "REBORNS_GUNDAM" or source:getGeneral2Name() == "REBORNS_GUNDAM" then
 			room:broadcastSkillInvoke("jidong", math.random(1, 2))
 			local maxhp = source:getMaxHp()
+			local hp = source:getHp()
 			room:changeHero(source, "REBORNS_CANNON", false, false, source:getGeneralName() ~= "REBORNS_GUNDAM", true)
 			room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
+			room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
 		end
 	end
 }
@@ -13590,12 +13709,41 @@ jidongvs = sgs.CreateViewAsSkill{
 	end
 }
 
-jidong = sgs.CreateTriggerSkill{-- ZY奆神的技能卡静音黑科技
+jidong = sgs.CreateTriggerSkill{
 	name = "jidong",
-	events = {sgs.PreCardUsed},
+	events = {sgs.PreCardUsed, sgs.TurnedOver},
 	view_as_skill = jidongvs,
 	on_trigger = function(self, event, player, data)
-		if data:toCardUse().card:getSkillName() == "jidong" then return true end
+		if event == sgs.PreCardUsed then -- ZY奆神的技能卡静音黑科技
+			if data:toCardUse().card:getSkillName() == "jidong" then return true end
+		elseif not player:faceUp() then
+			-- 更新妹神版神杀才有TurnOver时机			
+			local room = player:getRoom()
+			local source = player
+			room:setPlayerProperty(source, "faceup", sgs.QVariant(true))
+			if source:getGeneralName() == "REBORNS_CANNON" or source:getGeneral2Name() == "REBORNS_CANNON" then
+				room:broadcastSkillInvoke("jidong", math.random(3, 4))
+				local maxhp = source:getMaxHp()
+				local hp = source:getHp()
+				room:changeHero(source, "REBORNS_GUNDAM", false, false, source:getGeneralName() ~= "REBORNS_CANNON", true)
+				room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
+				room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
+			
+				--[[if source:getMark("reborns_transam_used") > 0 then
+					room:removePlayerMark(source, "@reborns_transam")
+				end]]
+			
+			elseif source:getGeneralName() == "REBORNS_GUNDAM" or source:getGeneral2Name() == "REBORNS_GUNDAM" then
+				room:broadcastSkillInvoke("jidong", math.random(1, 2))
+				local maxhp = source:getMaxHp()
+				local hp = source:getHp()
+				room:changeHero(source, "REBORNS_CANNON", false, false, source:getGeneralName() ~= "REBORNS_GUNDAM", true)
+				room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
+				room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
+			end
+			
+			return true
+		end
 	end
 }
 
@@ -13751,6 +13899,504 @@ REBORNS_GUNDAM:addSkill(zaisheng)
 REBORNS_GUNDAM:addSkill(REBORNS_TRANSAM)
 if not sgs.Sanguosha:getSkill("#reborns_transammark") then REBORNS_GUNDAM:addSkill(REBORNS_TRANSAMmark) end
 
+OOQ = sgs.General(extension, "00Q", "CB", 4, true, false)
+
+showRen = function(self, player, ids)
+	local room = player:getRoom()
+	local move = sgs.CardsMoveStruct()
+	move.card_ids = ids
+	move.to = player
+	move.to_place = sgs.Player_PlaceTable
+	move.reason = sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_SHOW, player:objectName(), self:objectName(), nil)
+	room:moveCardsAtomic(move, true)
+	player:addToPile("ren_show", ids, true)
+end
+
+hideAllRen = function(self, player)
+	local room = player:getRoom()
+	local ids = player:getPile("ren_show")
+	local move = sgs.CardsMoveStruct()
+	move.card_ids = ids
+	move.to = player
+	move.to_place = sgs.Player_PlaceTable
+	move.reason = sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_PUT, player:objectName(), self:objectName(), nil)
+	room:moveCardsAtomic(move, true)
+	local _player = sgs.SPlayerList()
+	_player:append(player)
+	player:addToPile("ren", ids, false, _player)
+end
+
+liurencard = sgs.CreateSkillCard{
+	name = "liuren",
+	target_fixed = false,
+	will_throw = false,
+	filter = function(self, targets, to_select)
+		if self:subcardsLength() == 2 then
+			local card = sgs.Sanguosha:cloneCard("slash", sgs.Card_NoSuit, 0)
+			card:setSkillName(self:objectName())
+			if card and card:targetFixed() then
+				return false
+			end
+			local qtargets = sgs.PlayerList()
+			for _, p in ipairs(targets) do
+				qtargets:append(p)
+			end
+			return card and card:targetFilter(qtargets, to_select, sgs.Self)
+				and not sgs.Self:isProhibited(to_select, card, qtargets)
+		end
+		return false
+	end,
+	feasible = function(self, targets)
+		if self:subcardsLength() == 2 then
+			local card = sgs.Sanguosha:cloneCard("slash", sgs.Card_NoSuit, 0)
+			card:setSkillName(self:objectName())
+			local qtargets = sgs.PlayerList()
+			for _, p in ipairs(targets) do
+				qtargets:append(p)
+			end
+			if card and card:canRecast() and #targets == 0 then
+				return false
+			end
+			return card and card:targetsFeasible(qtargets, sgs.Self) and not sgs.Self:isCardLimited(card, sgs.Card_MethodUse)
+		elseif sgs.Self:getPile("ren"):length() == 6 then
+			return true
+		end
+		return false
+	end,
+	about_to_use = function(self, room, use)
+		local source = use.from
+		local ren = self:getSubcards()
+		if ren:isEmpty() then
+			ren = source:getPile("ren")
+		end
+		showRen(self, source, ren)
+		if self:subcardsLength() == 2 then
+			room:broadcastSkillInvoke(self:objectName(), 1)
+			local slash = sgs.Sanguosha:cloneCard("slash", sgs.Card_NoSuit, 0)
+			slash:setSkillName("liurencard")
+			room:useCard(sgs.CardUseStruct(slash, source, use.to), true)
+		else
+			self:cardOnUse(room, use)
+		end
+	end,
+	on_use = function(self, room, source, targets)
+		room:broadcastSkillInvoke(self:objectName(), 2)
+		source:drawCards(1, self:objectName())
+		local log = sgs.LogMessage()
+		log.type = "#GainEffect"
+		log.from = source
+		log.arg = "liuren_buster"
+		room:sendLog(log)
+		room:setPlayerFlag(source, "liuren_buster")
+	end
+}
+
+liurenvs = sgs.CreateViewAsSkill{
+	name = "liuren",
+	n = 6,
+	expand_pile = "ren",
+	view_filter = function(self, selected, to_select)
+		return sgs.Sanguosha:matchExpPattern(".|.|.|ren", sgs.Self, to_select)
+	end,
+	view_as = function(self, cards)
+		if #cards == 0 or #cards == 2 or #cards == 6 then
+			local skill_card = liurencard:clone()
+			for _, card in ipairs(cards) do
+				skill_card:addSubcard(card)
+			end
+			skill_card:setSkillName(self:objectName())
+			return skill_card
+		end
+	end,
+	enabled_at_play = function(self, player)
+		return not player:hasUsed("#liuren") and not player:getPile("ren"):isEmpty()
+	end
+}
+
+liuren = sgs.CreateTriggerSkill{
+	name = "liuren",
+	events = {sgs.GameStart, sgs.DamageInflicted, sgs.EventPhaseEnd, sgs.PreCardUsed},
+	view_as_skill = liurenvs,
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		if event == sgs.GameStart then
+			local _player = sgs.SPlayerList()
+			_player:append(player)
+			player:addToPile("ren", room:getNCards(6), false, _player)
+		elseif event == sgs.DamageInflicted then
+			local ren = player:getPile("ren")
+			local force_discard = player:getAI() and player:getHp() <= player:getHandcardNum() --AI
+			if ren:length() == 6 and player:canDiscard(player, "h") and room:askForDiscard(player, self:objectName(), 1, 1, not force_discard, false, "@liuren_defense") then
+				local json = require ("json")
+				local jsonValue = {
+					self:objectName(),
+					player:objectName()
+				}
+				room:doBroadcastNotify(sgs.CommandType.S_COMMAND_INVOKE_SKILL, json.encode(jsonValue))
+				room:notifySkillInvoked(player, self:objectName())
+				room:broadcastSkillInvoke(self:objectName(), 3)
+				local damage = data:toDamage()
+				showRen(self, player, ren)
+				
+				local log = sgs.LogMessage()
+				log.type = "#burstd"
+				log.to:append(damage.to)
+				log.arg = damage.damage
+				log.arg2 = damage.damage - 1
+				room:sendLog(log)
+				
+				damage.damage = damage.damage - 1
+				if damage.damage < 1 then
+					room:setEmotion(player, "skill_nullify")
+					return true
+				end
+				data:setValue(damage)
+			end
+		elseif event == sgs.EventPhaseEnd then
+			if player:getPhase() == sgs.Player_Play then
+				local ren_show = player:getPile("ren_show")
+				local force_discard = player:getAI() and (ren_show:length() == 6 or player:getHandcardNum() > player:getMaxCards()) --AI
+				if (not ren_show:isEmpty()) and player:canDiscard(player, "h") and room:askForDiscard(player, self:objectName(), 1, 1, not force_discard, false, "@liuren_hide") then
+					local json = require ("json")
+					local jsonValue = {
+						self:objectName(),
+						player:objectName()
+					}
+					room:doBroadcastNotify(sgs.CommandType.S_COMMAND_INVOKE_SKILL, json.encode(jsonValue))
+					room:notifySkillInvoked(player, self:objectName())
+					room:broadcastSkillInvoke(self:objectName(), 4)
+					hideAllRen(self, player)
+				end
+			end
+		else
+			if data:toCardUse().card:getSkillName() == self:objectName() then return true end
+		end
+	end,
+}
+
+liuren_buster = sgs.CreateTriggerSkill{
+	name = "#liuren_buster",
+	events = {sgs.TargetSpecified, sgs.PreCardUsed},
+	can_trigger = function(self, player)
+		return player and player:isAlive() and player:hasFlag("liuren_buster")
+	end,
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		local use = data:toCardUse()
+		if event == sgs.TargetSpecified then
+			if use.card and use.card:isKindOf("Slash") then
+				room:sendCompulsoryTriggerLog(player, "liuren_buster")
+				if player:hasUsed("#00q_transam") and player:getMark("00q_transammark") > 0 and not player:hasFlag("liuren_buster_voice") then
+					room:setPlayerFlag(player, "liuren_buster_voice")
+					room:broadcastSkillInvoke("liuren", math.random(5, 6))
+				end
+				local jink_list = sgs.QList2Table(player:getTag("Jink_" .. use.card:toString()):toIntList())
+				for i, p in sgs.qlist(use.to) do
+					if jink_list[i + 1] == 1 then
+						local _data = sgs.QVariant()
+						_data:setValue(p)
+						jink_list[i + 1] = 2
+					end
+				end
+				local jink_data = sgs.QVariant()
+				jink_data:setValue(Table2IntList(jink_list))
+				player:setTag("Jink_" .. use.card:toString(), jink_data)
+			end
+		else
+			if use.card and use.card:objectName():endsWith("shoot") and not use.card:isKindOf("PierceShoot") then
+				room:sendCompulsoryTriggerLog(player, "liuren_buster")
+				if player:hasUsed("#00q_transam") and player:getMark("00q_transammark") > 0 and not player:hasFlag("liuren_buster_voice") then
+					room:setPlayerFlag(player, "liuren_buster_voice")
+					room:broadcastSkillInvoke("liuren", math.random(5, 6))
+				end
+				local log = sgs.LogMessage()
+				log.type = "#CardViewAs"
+				log.from = player
+				log.arg = "pierce_shoot"
+				log.card_str = use.card:toString()
+				room:sendLog(log)
+				local pshoot = sgs.Sanguosha:cloneCard("pierce_shoot", use.card:getSuit(), use.card:getNumber())
+				pshoot:addSubcard(use.card)
+				if use.card:getSkillName() ~= "" then
+					pshoot:setSkillName(use.card:getSkillName())
+				else
+					pshoot:setSkillName("liurencard")
+				end
+				
+				use.card = pshoot
+				data:setValue(use)
+			end
+		end
+	end
+}
+
+liuren_range = sgs.CreateAttackRangeSkill{
+	name = "#liuren_range",
+	extra_func = function(self, player, include_weapon)
+		if player and player:hasFlag("liuren_buster") then
+			if player:hasUsed("#00q_transam") and player:getMark("00q_transammark") > 0 then
+				return 998
+			end
+			return 1
+		end
+	end
+}
+
+OOQ_TRANSAMcard = sgs.CreateSkillCard{
+	name = "00q_transam",
+	target_fixed = true,
+	will_throw = false,
+	on_use = function(self, room, source, targets)
+		source:loseMark("@00q_transam")
+		room:setPlayerMark(source, "00q_transammark", 1)
+		--room:doLightbox("image=image/animate/TRANS-AM.png", 1500)
+		room:doAnimate(2, "skill=TRANS-AM:", "")
+		room:broadcastSkillInvoke("gdsbgm", 3)
+		room:getThread():delay(1500)
+		
+		if source:getMark("drank") == 0 then --Mask
+			room:addPlayerMark(source, "drank")
+			source:setMark("drank", 0)
+		end
+		
+		room:drawCards(source, 3)
+	end
+}
+
+OOQ_TRANSAMvs = sgs.CreateZeroCardViewAsSkill{
+	name = "00q_transam",
+	view_as = function(self, cards)
+		local acard = OOQ_TRANSAMcard:clone()
+		return acard
+	end,
+	enabled_at_play = function(self, player)
+		return player:getMark("@00q_transam") > 0
+	end
+}
+
+OOQ_TRANSAM = sgs.CreateGameStartSkill{
+	name = "00q_transam",
+	frequency = sgs.Skill_Limited,
+	limit_mark = "@00q_transam",
+	view_as_skill = OOQ_TRANSAMvs,
+	on_gamestart = function(self, player)
+	end
+}
+
+OOQ_TRANSAMslash = sgs.CreateTargetModSkill{
+	name = "#00q_transamslash",
+	pattern = "Slash",
+	residue_func = function(self, player)
+		if player and player:hasUsed("#00q_transam") and player:getMark("00q_transammark") > 0 and player:hasFlag("liuren_buster") then
+			return 2
+		else
+			return 0
+		end
+	end
+}
+
+OOQ_TRANSAMmark = sgs.CreateTriggerSkill{
+	name = "#00q_transammark",
+	events = {sgs.EventPhaseChanging},
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		if player:getMark("00q_transammark") > 0 then
+			if data:toPhaseChange().to == sgs.Player_NotActive then --Clear mask
+				room:setPlayerMark(player, "drank", 0)
+				room:broadcastSkillInvoke("gdsbgm", 15)
+			elseif data:toPhaseChange().to == sgs.Player_Start then --Limit slash
+				room:setPlayerMark(player, "00q_transammark", 0)
+				room:setPlayerCardLimitation(player, "use", "Slash", true)
+			end
+		end
+	end
+}
+
+liangzi = sgs.CreateTriggerSkill{
+	name = "liangzi",
+	frequency = sgs.Skill_Wake,
+	events = {sgs.EventPhaseStart},
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		if player:getPhase() == sgs.Player_Start and player:getMark("@QuantumBurst") == 0 and player:getHp() == 1 then
+			room:setPlayerFlag(player, "skip_anime")
+			
+			room:broadcastSkillInvoke(self:objectName(), 1)
+			room:doLightbox("image=image/animate/liangzi.png", 2500)
+			room:broadcastSkillInvoke(self:objectName(), 2)
+			room:setEmotion(player, self:objectName())
+			room:getThread():delay(2500)
+			room:broadcastSkillInvoke(self:objectName(), 3)
+			room:getThread():delay(2438)
+			room:broadcastSkillInvoke(self:objectName(), 4)
+			
+			room:sendCompulsoryTriggerLog(player, self:objectName())
+			player:gainMark("@QuantumBurst")
+			room:addPlayerMark(player, self:objectName())
+			if player:isWounded() then
+				room:recover(player, sgs.RecoverStruct(player))
+			end
+			player:throwAllCards()
+			if player:isChained() then
+				room:setPlayerProperty(player, "chained", sgs.QVariant(false))
+			end
+			if not player:faceUp() then
+				player:turnOver()
+			end
+			local dummy = sgs.Sanguosha:cloneCard("slash", sgs.Card_NoSuit, 0)
+			dummy:addSubcards(player:getPile("ren"))
+			dummy:addSubcards(player:getPile("ren_show"))
+			room:obtainCard(player, dummy)
+			room:changeHero(player, "00QB", false, true, player:getGeneralName() ~= "00Q", true)
+			if not player:hasSkill("00q_transam") then
+				room:setPlayerMark(player, "@00q_transam", 0)
+			end
+		end
+	end
+}
+
+OOQ:addSkill(liuren)
+OOQ:addSkill(liuren_buster)
+OOQ:addSkill(liuren_range)
+OOQ:addSkill(liangzi)
+OOQ:addSkill(OOQ_TRANSAM)
+OOQ:addSkill(OOQ_TRANSAMslash)
+OOQ:addSkill(OOQ_TRANSAMmark)
+
+OOQB = sgs.General(extension, "00QB", "CB", 3, true, true)
+
+function DuihuaMove(ids, movein, player)
+	local room = player:getRoom()
+	if movein then
+		local move = sgs.CardsMoveStruct(ids, nil, player, sgs.Player_PlaceTable, sgs.Player_PlaceSpecial,
+			sgs.CardMoveReason(sgs.CardMoveReason_S_REASON_PUT, player:objectName(), "duihua", ""))
+		move.to_pile_name = "duihua"
+		local moves = sgs.CardsMoveList()
+		moves:append(move)
+		local _player = sgs.SPlayerList()
+		_player:append(player)
+		room:notifyMoveCards(true, moves, false, _player)
+		room:notifyMoveCards(false, moves, false, _player)
+	else
+		local move = sgs.CardsMoveStruct(ids, player, nil, sgs.Player_PlaceSpecial, sgs.Player_PlaceTable,
+			sgs.CardMoveReason(sgs.CardMoveReason_S_MASK_BASIC_REASON, player:objectName(), "duihua", ""))
+		move.from_pile_name = "duihua"
+		local moves = sgs.CardsMoveList()
+		moves:append(move)
+		local _player = sgs.SPlayerList()
+		_player:append(player)
+		room:notifyMoveCards(true, moves, false, _player)
+		room:notifyMoveCards(false, moves, false, _player)
+	end
+end
+
+duihuacard = sgs.CreateSkillCard{
+	name = "duihua",
+	target_fixed = false,
+	will_throw = false,
+	filter = function(self, targets, to_select, player)
+		return to_select:objectName() ~= player:objectName() and #targets < 1
+	end,
+	on_effect = function(self, effect)
+		local room = effect.from:getRoom()
+		room:showAllCards(effect.from, effect.to)
+		room:getThread():delay(3000)
+		room:clearAG()
+		local ids = effect.to:handCards()
+		DuihuaMove(ids, true, effect.from)
+		room:setPlayerProperty(effect.from, "duihua", sgs.QVariant(table.concat(sgs.QList2Table(ids), "+")))
+		room:setTag("Dongchaee", sgs.QVariant(effect.to:objectName()))
+		room:setTag("Dongchaer", sgs.QVariant(effect.from:objectName()))
+	end
+}
+
+duihua = sgs.CreateZeroCardViewAsSkill{
+	name = "duihua",
+	view_as = function()
+		local acard = duihuacard:clone()
+		acard:setSkillName("duihua")
+		return acard
+	end,
+	enabled_at_play = function(self, player)
+		return not player:hasUsed("#duihua") and not player:isKongcheng()
+	end
+}
+
+duihuaclear = sgs.CreateTriggerSkill{
+	name = "#duihuaclear",
+	events = {sgs.TurnStart, sgs.CardsMoveOneTime},
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		if event == sgs.TurnStart then
+			local list = player:property("duihua"):toString():split("+")
+			if #list > 0 then
+				DuihuaMove(Table2IntList(list), false, player)
+			end
+			room:setTag("Dongchaee", sgs.QVariant())
+			room:setTag("Dongchaer", sgs.QVariant())
+			room:setPlayerProperty(player, "duihua", sgs.QVariant())
+		else
+			local move = data:toMoveOneTime()
+			if move.from and move.from_places:contains(sgs.Player_PlaceHand) and move.from:objectName() == room:getTag("Dongchaee"):toString() then
+				local list = player:property("duihua"):toString():split("+")
+				if #list > 0 then
+					local to_remove = sgs.IntList()
+					for _,l in pairs(list) do
+						if move.card_ids:contains(tonumber(l)) then
+							to_remove:append(tonumber(l))
+						end
+					end
+					DuihuaMove(to_remove, false, player)
+					for _,id in sgs.qlist(to_remove) do
+						table.removeOne(list, tostring(id))
+					end
+					local pattern = sgs.QVariant()
+					if #list > 0 then
+						pattern = sgs.QVariant(table.concat(list, "+"))
+					end
+					room:setPlayerProperty(player, "duihua", pattern)
+				end
+			elseif move.to and move.to_place == sgs.Player_PlaceHand and move.to:objectName() == room:getTag("Dongchaee"):toString() then
+				local list = player:property("duihua"):toString():split("+")
+				local to_add = sgs.IntList()
+				for _,id in sgs.qlist(move.card_ids) do
+					if not table.contains(list, tostring(id)) then
+						table.insert(list, tostring(id))
+						to_add:append(id)
+					end
+				end
+				DuihuaMove(to_add, true, player)
+				local pattern = sgs.QVariant(table.concat(list, "+"))
+				room:setPlayerProperty(player, "duihua", pattern)
+			end
+		end
+	end
+}
+
+lijie = sgs.CreateTriggerSkill{
+	name = "lijie",
+	events = {sgs.Damaged},
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		local damage = data:toDamage()
+		if damage.from and (not damage.from:isKongcheng()) and player:objectName() ~= damage.from:objectName()
+			and room:askForSkillInvoke(player, self:objectName(), data) then
+			room:broadcastSkillInvoke(self:objectName())
+			local id = room:askForCardChosen(player, damage.from, "h", self:objectName())
+			local card = sgs.Sanguosha:getCard(id)
+			room:throwCard(card, damage.from, player)
+			if card:getSuit() == sgs.Card_Heart then
+				room:recover(player, sgs.RecoverStruct(player))
+				room:recover(damage.from, sgs.RecoverStruct(player))
+			end
+		end
+	end
+}
+
+OOQB:addSkill(duihua)
+OOQB:addSkill(duihuaclear)
+OOQB:addSkill(lijie)
+
 HARUTE = sgs.General(extension, "HARUTE", "CB", 4, true, false)
 HARUTE:setGender(sgs.General_Neuter)
 
@@ -13794,7 +14440,7 @@ feijian = sgs.CreateTriggerSkill{
 	view_as_skill = feijianvs,
 	on_trigger = function(self, event, player, data)
 		local room = player:getRoom()
-		room:broadcastSkillInvoke(self:objectName())
+		--room:broadcastSkillInvoke(self:objectName())
 		player:addToPile("jian", room:getNCards(4))
 	end,
 }
@@ -14071,29 +14717,9 @@ rongheclear = sgs.CreateTriggerSkill{
 	end
 }
 
-lijie = sgs.CreateTriggerSkill{
-	name = "lijie",
-	events = {sgs.Damaged},
-	on_trigger = function(self, event, player, data)
-		local room = player:getRoom()
-		local damage = data:toDamage()
-		if damage.from and (not damage.from:isKongcheng()) and player:objectName() ~= damage.from:objectName()
-			and room:askForSkillInvoke(player, self:objectName(), data) then
-			room:broadcastSkillInvoke(self:objectName())
-			local id = room:askForCardChosen(player, damage.from, "h", self:objectName())
-			local card = sgs.Sanguosha:getCard(id)
-			room:throwCard(card, damage.from, player)
-			if card:getSuit() == sgs.Card_Heart then
-				room:recover(player, sgs.RecoverStruct(player))
-				room:recover(damage.from, sgs.RecoverStruct(player))
-			end
-		end
-	end
-}
-
 ELSQ:addSkill(ronghe)
 ELSQ:addSkill(rongheclear)
-ELSQ:addSkill(lijie)
+if not sgs.Sanguosha:getSkill("lijie") then ELSQ:addSkill(lijie) end
 
 --[[FS = sgs.General(extension, "00QFS", "CB", 4, true, dlc, dlc)
 if dlc then
@@ -14307,9 +14933,9 @@ yueqian = sgs.CreateTriggerSkill{
 		local room = player:getRoom()
 		if event == sgs.Damage then
 			local damage = data:toDamage()
-			if player:inMyAttackRange(damage.to) and (not room:getCurrent():hasFlag("yueqian")) and room:askForSkillInvoke(player, self:objectName(), data) then
+			if player:inMyAttackRange(damage.to) and (not room:getCurrent():hasFlag("yueqian_"..player:objectName())) and room:askForSkillInvoke(player, self:objectName(), data) then
 				room:broadcastSkillInvoke(self:objectName())
-				room:setPlayerFlag(room:getCurrent(), "yueqian")
+				room:setPlayerFlag(room:getCurrent(), "yueqian_"..player:objectName())
 				local id = room:getDrawPile():first()
 				room:drawCards(player, 1, self:objectName())
 				local ids = sgs.IntList()
@@ -15145,6 +15771,393 @@ if not sgs.Sanguosha:getSkill("#shengfengeffect") then skills:append(shengfengef
 sgs.Sanguosha:addSkills(skills)
 extension:insertRelatedSkills("shengfeng", "#shengfengeffect")
 TRY_BURNING:addRelateSkill("shengfeng")
+
+CORE = sgs.General(extension, "CORE", "OTHERS", 4, true, false)
+
+CORE_MERCUONE = sgs.General(extension, "CORE_MERCUONE", "OTHERS", 4, true, true, false)
+CORE_VEETWO = sgs.General(extension, "CORE_VEETWO", "OTHERS", 4, true, true, false)
+CORE_EARTHREE = sgs.General(extension, "CORE_EARTHREE", "OTHERS", 4, true, true, false)
+CORE_MARSFOUR = sgs.General(extension, "CORE_MARSFOUR", "OTHERS", 4, true, true, false)
+CORE_JUPITIVE = sgs.General(extension, "CORE_JUPITIVE", "OTHERS", 4, true, true, false)
+CORE_SATURNIX = sgs.General(extension, "CORE_SATURNIX", "OTHERS", 4, true, true, false)
+CORE_URAVEN = sgs.General(extension, "CORE_URAVEN", "OTHERS", 4, true, true, false)
+CORE_NEPTEIGHT = sgs.General(extension, "CORE_NEPTEIGHT", "OTHERS", 4, true, true, false)
+
+MERCUONE_ARMOR = sgs.General(extension, "MERCUONE_ARMOR", "OTHERS", 0, true, true, false)
+VEETWO_ARMOR = sgs.General(extension, "VEETWO_ARMOR", "OTHERS", 0, true, true, false)
+EARTHREE_ARMOR = sgs.General(extension, "EARTHREE_ARMOR", "OTHERS", 0, true, true, false)
+MARSFOUR_ARMOR = sgs.General(extension, "MARSFOUR_ARMOR", "OTHERS", 0, true, true, false)
+JUPITIVE_ARMOR = sgs.General(extension, "JUPITIVE_ARMOR", "OTHERS", 0, true, true, false)
+SATURNIX_ARMOR = sgs.General(extension, "SATURNIX_ARMOR", "OTHERS", 0, true, true, false)
+URAVEN_ARMOR = sgs.General(extension, "URAVEN_ARMOR", "OTHERS", 0, true, true, false)
+NEPTEIGHT_ARMOR = sgs.General(extension, "NEPTEIGHT_ARMOR", "OTHERS", 0, true, true, false)
+
+MERCUONE_ARMOR_DISABLED = sgs.General(extension, "MERCUONE_ARMOR_DISABLED", "OTHERS", 0, true, true, true)
+VEETWO_ARMOR_DISABLED = sgs.General(extension, "VEETWO_ARMOR_DISABLED", "OTHERS", 0, true, true, true)
+EARTHREE_ARMOR_DISABLED = sgs.General(extension, "EARTHREE_ARMOR_DISABLED", "OTHERS", 0, true, true, true)
+MARSFOUR_ARMOR_DISABLED = sgs.General(extension, "MARSFOUR_ARMOR_DISABLED", "OTHERS", 0, true, true, true)
+JUPITIVE_ARMOR_DISABLED = sgs.General(extension, "JUPITIVE_ARMOR_DISABLED", "OTHERS", 0, true, true, true)
+SATURNIX_ARMOR_DISABLED = sgs.General(extension, "SATURNIX_ARMOR_DISABLED", "OTHERS", 0, true, true, true)
+URAVEN_ARMOR_DISABLED = sgs.General(extension, "URAVEN_ARMOR_DISABLED", "OTHERS", 0, true, true, true)
+NEPTEIGHT_ARMOR_DISABLED = sgs.General(extension, "NEPTEIGHT_ARMOR_DISABLED", "OTHERS", 0, true, true, true)
+
+-- change_type: "" => CORE CHANGE; "EARTHREE" => LIMITED CHANGE
+function gongzhuanSE(self, player, change_type)
+	local room = player:getRoom()
+	if change_type == "" then
+		-- CORE CHANGE from CORE GUNDAM
+		if player:getGeneralName() == "CORE" then
+			room:broadcastSkillInvoke(self:objectName(), 1)
+			room:getThread():delay(1500)
+			return false
+		-- CORE CHANGE from other GUNDAM mode
+		else
+			room:broadcastSkillInvoke(self:objectName(), 2)
+			room:getThread():delay(1300)
+		end
+	-- LIMITED CHANGE
+	else
+		room:broadcastSkillInvoke(self:objectName(), 3)
+		room:getThread():delay(1500)
+	end
+	local name1 = player:getGeneralName():match("^CORE_(.+)")
+	local name2 = change_type
+	if change_type == "" then
+		name2 = player:getGeneral2Name():match("^(.-)_ARMOR")
+	end
+	local names = {["MERCUONE"] = 1, ["VEETWO"] = 2, ["EARTHREE"] = 3, ["MARSFOUR"] = 4, ["JUPITIVE"] = 5, ["SATURNIX"] = 6, ["URAVEN"] = 7, ["NEPTEIGHT"] = 8}
+	local index1, index2 = names[name1], names[name2]
+	local index = (index1 - 1) * 7 + index2 + 3
+	if index1 < index2 then
+		index = index - 1
+	end
+	room:broadcastSkillInvoke(self:objectName(), index)
+	return false
+end
+
+gongzhuancard = sgs.CreateSkillCard
+{
+	name = "gongzhuan",
+	target_fixed = true,
+	will_throw = false,
+	on_use = function(self, room, source, targets)
+		gongzhuanSE(self, source, "")
+		local general_name = source:getGeneralName():sub(1, 4) .. "_" .. source:getGeneral2Name():match("^(.-)_ARMOR")
+		room:setEmotion(source, general_name) -- 318x179 15fps
+		local log = sgs.LogMessage()
+		log.type = "#CORE_CHANGE"
+		log.from = source
+		log.arg = general_name
+		room:sendLog(log)
+		local maxhp = source:getMaxHp()
+		local hp = source:getHp()
+		room:changeHero(source, general_name, false, false, false, false)
+		room:changeHero(source, "", false, false, true, false)
+		room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
+		room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
+	end
+}
+
+gongzhuanvs = sgs.CreateViewAsSkill
+{
+	name = "gongzhuan",
+	n = 0,
+	view_filter = function(self, selected, to_select)
+		return true
+	end,
+	view_as = function(self, cards)
+	local acard = gongzhuancard:clone()
+		acard:setSkillName(self:objectName())
+		return acard
+	end,
+	enabled_at_play = function(self, player)
+		return player:getGeneral2() ~= nil and not player:hasUsed("#gongzhuan")
+	end
+}
+
+gongzhuan = sgs.CreateTriggerSkill{
+	name = "gongzhuan",
+	events = {sgs.Damaged, sgs.PreCardUsed},
+	view_as_skill = gongzhuanvs,
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		if event == sgs.Damaged then
+			if player:getPhase() == sgs.Player_NotActive and player:canDiscard(player, "he") and player:getGeneralName():startsWith("CORE_") and player:getGeneral2Name() == "" then
+				local zb = {"MERCUONE_ARMOR", "VEETWO_ARMOR", "EARTHREE_ARMOR", "MARSFOUR_ARMOR", "JUPITIVE_ARMOR", "SATURNIX_ARMOR", "URAVEN_ARMOR", "NEPTEIGHT_ARMOR"}
+				local armor1 = player:getGeneralName():split("_")[2].."_ARMOR"
+				local can_invoke = false
+				for i, armor in ipairs(zb) do
+					if armor == armor1 or player:getMark(armor.."+LIMITED_CHANGE") > 0 then
+						zb[i] = armor.."_DISABLED"
+					else
+						can_invoke = true
+					end
+				end
+				if can_invoke then
+					local card = room:askForCard(player, "..", "@gongzhuan", data, sgs.Card_MethodNone, nil, false, self:objectName(), false)
+					if card then						
+						zb = table.concat(zb, "+")
+						local general_name = room:askForGeneral(player, zb)
+						if general_name and string.find(zb, general_name) then
+							if general_name:endsWith("DISABLED") then
+								return false
+							else
+								local json = require ("json")
+								local jsonValue = {
+									self:objectName(),
+									player:objectName()
+								}
+								room:doBroadcastNotify(sgs.CommandType.S_COMMAND_INVOKE_SKILL, json.encode(jsonValue))
+								room:notifySkillInvoked(player, self:objectName())
+								
+								local name = (general_name):match("^(.-)_ARMOR")
+								gongzhuanSE(self, player, name)
+								room:setEmotion(player, "CORE_"..name)
+								room:throwCard(card, player)
+								room:addPlayerMark(player, general_name.."+LIMITED_CHANGE")
+								local log = sgs.LogMessage()
+								log.type = "#LIMITED_CHANGE"
+								log.from = player
+								log.arg = general_name
+								room:sendLog(log)
+								local maxhp = player:getMaxHp()
+								local hp = player:getHp()
+								room:changeHero(player, general_name, false, false, true, false)
+								room:setPlayerProperty(player, "maxhp", sgs.QVariant(maxhp))
+								room:setPlayerProperty(player, "hp", sgs.QVariant(hp))
+								local data1 = sgs.QVariant(general_name.."+LIMITED_CHANGE")
+								room:getThread():trigger(sgs.NonTrigger, room, player, data1)
+							end
+						end
+					end
+				end
+			end
+		elseif event == sgs.PreCardUsed then
+			local use = data:toCardUse()
+			if use.card and use.card:getSkillName() == self:objectName() then
+				return true
+			end
+		end
+	end
+}
+
+function availableBasicCard(player)
+	local use_list = {}
+	local camel_list = {"Slash", "Peach", "Analeptic", "Shoot", "PierceShoot", "SpreadShoot"}
+	for _, camel in ipairs(camel_list) do
+		local snake = (camel):gsub("%f[%u]%u", "_%1"):gsub("^_", ""):lower()
+		local card = sgs.Sanguosha:cloneCard(snake, sgs.Card_NoSuit, 0)
+		if player:getPhase() == sgs.Player_Play and card:isKindOf("Slash") and player:getSlashCount() >= 1 + sgs.Sanguosha:correctCardTarget(sgs.TargetModSkill_Residue, player, card) then
+			continue
+		end
+		if card:isAvailable(player) then
+			table.insert(use_list, camel)
+		end
+	end
+	return use_list
+end
+
+core_dihengcard = sgs.CreateSkillCard{
+	name = "core_diheng",
+	target_fixed = true,
+	will_throw = true,
+	on_use = function(self, room, source, targets)
+		room:setPlayerFlag(source, "core_diheng_damage")
+		local log = sgs.LogMessage()
+		log.from = source
+		log.arg = self:objectName()
+		log.type = "#core_diheng_damage"
+		room:sendLog(log)
+	end
+}
+
+core_dihengvs = sgs.CreateOneCardViewAsSkill{
+	name = "core_diheng",
+	filter_pattern = "Guard,CounterGuard",
+	view_as = function(self, card)
+		local acard = core_dihengcard:clone()			   
+		acard:addSubcard(card)
+		acard:setSkillName(self:objectName())
+		return acard
+	end,
+	enabled_at_play = function(self, player)
+		return not player:hasUsed("#core_diheng") and player:canDiscard(player, "h")
+	end
+}
+
+core_diheng = sgs.CreateTriggerSkill{
+	name = "core_diheng",
+	events = {sgs.CardFinished, sgs.CardResponded, sgs.TargetSpecified, sgs.PreCardUsed, sgs.DamageCaused},
+	view_as_skill = core_dihengvs,
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		if (event == sgs.CardFinished or event == sgs.CardResponded) and (not room:getCurrent():hasFlag("core_diheng_count_2_"..player:objectName())) then
+			local card = nil
+			if event == sgs.CardFinished then
+				card = data:toCardUse().card
+			elseif event == sgs.CardResponded then
+				card = data:toCardResponse().m_card
+				local m_isUse = data:toCardResponse().m_isUse
+				if card:getHandlingMethod() == sgs.Card_MethodUse and not m_isUse then -- 使用【闪】结算后会触发sgs.CardResponded，然后sgs.CardFinished，需限制不可多次发动技能；另外，打出【闪】会触发sgs.CardResponded，card:getHandlingMethod()返回sgs.Card_MethodUse，m_isUse返回false
+				else
+					card = nil
+				end
+			end
+			if card and card:isKindOf("BasicCard") then
+				local use_list = availableBasicCard(player)
+				if #use_list > 0 then
+					room:setPlayerFlag(player, "core_diheng")
+					local use_card = room:askForUseCard(player, table.concat(use_list, ","), "@core_diheng")
+					if not use_card then
+						room:setPlayerFlag(player, "-core_diheng")
+					end
+				end
+			end
+		elseif event == sgs.TargetSpecified then
+			local use = data:toCardUse()
+			if use.card and use.card:isKindOf("BasicCard") and use.card:hasFlag("core_diheng") then
+				room:setCardFlag(use.card, "-core_diheng")
+				
+				if room:getCurrent():hasFlag("core_diheng_count_1_"..player:objectName()) then
+					room:setPlayerFlag(room:getCurrent(), "core_diheng_count_2_"..player:objectName())
+				else
+					room:setPlayerFlag(room:getCurrent(), "core_diheng_count_1_"..player:objectName())
+				end
+				
+				local json = require ("json")
+				local jsonValue = {
+					self:objectName(),
+					player:objectName()
+				}
+				room:doBroadcastNotify(sgs.CommandType.S_COMMAND_INVOKE_SKILL, json.encode(jsonValue))
+				room:notifySkillInvoked(player, self:objectName())
+				
+				player:drawCards(1)
+			end
+		elseif event == sgs.PreCardUsed then
+			local use = data:toCardUse()
+			if use.card and use.card:isKindOf("BasicCard") and player:hasFlag("core_diheng") then
+				room:setPlayerFlag(player, "-core_diheng")
+				room:setCardFlag(use.card, "core_diheng")
+			end
+			if use.card and use.card:isKindOf("Shoot") and player:hasFlag("core_diheng_damage") then
+				room:setPlayerFlag(player, "-core_diheng_damage")
+				room:sendCompulsoryTriggerLog(player, self:objectName())
+
+				local log = sgs.LogMessage()
+				log.type = "#CardViewAs"
+				log.from = player
+				log.arg = "pierce_shoot"
+				log.card_str = use.card:toString()
+				room:sendLog(log)
+				local pshoot = sgs.Sanguosha:cloneCard("pierce_shoot", use.card:getSuit(), use.card:getNumber())
+				pshoot:addSubcard(use.card)
+				if use.card:getSkillName() ~= "" then
+					pshoot:setSkillName(use.card:getSkillName())
+				else
+					pshoot:setSkillName("core_dihengcard")
+				end
+				
+				use.card = pshoot
+				data:setValue(use)
+			end
+		elseif event == sgs.DamageCaused then
+			local damage = data:toDamage()
+			if damage.card and damage.card:isKindOf("PierceShoot") and damage.card:getSkillName() == "core_dihengcard" then
+				if damage.chain or damage.transfer or (not damage.by_user) then return false end
+				damage.damage = damage.damage + 1
+				data:setValue(damage)
+			end
+		end
+	end
+}
+
+core_dijiavs = sgs.CreateOneCardViewAsSkill{
+	name = "core_dijia",
+	response_pattern = "@@core_dijia",
+	filter_pattern = ".|.|.|hand",
+	view_as = function(self, card)
+		local acard = sgs.Sanguosha:cloneCard("shoot", card:getSuit(), card:getNumber())
+		acard:setSkillName("core_dijiacard")
+		acard:addSubcard(card)
+		return acard
+	end
+}
+
+core_dijia = sgs.CreateTriggerSkill{
+	name = "core_dijia",
+	events = {sgs.NonTrigger, sgs.TargetSpecified, sgs.PreCardUsed},
+	view_as_skill = core_dijiavs,
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		if event == sgs.NonTrigger then
+			local signal = data:toString():split("+")
+			if signal[1] == "EARTHREE_ARMOR" then
+				-- voice: earth armor!
+				if signal[2] == "CORE_CHANGE" then
+					room:askForUseCard(player, "@@core_dijia", "@core_dijia", -1, sgs.Card_MethodUse, false)
+				elseif signal[2] == "LIMITED_CHANGE" then
+					local use_list = availableBasicCard(player)
+					if #use_list > 0 then
+						room:setPlayerFlag(player, "core_dijia_2")
+						local use_card = room:askForUseCard(player, table.concat(use_list, ","), "@core_dijia_2")
+						if not use_card then
+							room:setPlayerFlag(player, "-core_dijia_2")
+						end
+					end
+				end
+			end
+		elseif event == sgs.TargetSpecified then
+			local use = data:toCardUse()
+			if use.card and use.card:isKindOf("BasicCard") and use.card:hasFlag("core_dijia_2") then
+				room:setCardFlag(use.card, "-core_dijia_2")
+				
+				local json = require ("json")
+				local jsonValue = {
+					self:objectName(),
+					player:objectName()
+				}
+				room:doBroadcastNotify(sgs.CommandType.S_COMMAND_INVOKE_SKILL, json.encode(jsonValue))
+				room:notifySkillInvoked(player, self:objectName())
+				
+				player:drawCards(1)
+			end
+		elseif event == sgs.PreCardUsed then
+			local use = data:toCardUse()
+			if use.card and use.card:isKindOf("BasicCard") and player:hasFlag("core_dijia_2") then
+				room:setPlayerFlag(player, "-core_dijia_2")
+				room:setCardFlag(use.card, "core_dijia_2")
+			end
+		end
+	end
+}
+
+core_dijia_distance = sgs.CreateDistanceSkill{
+	name = "#core_dijia_distance",
+	correct_func = function(self, from, to)
+		if to and to:hasSkill("core_dijia") and to:getDefensiveHorse() == nil then
+			return 1
+		end
+	end
+}
+
+CORE:addSkill(gongzhuan)
+if not sgs.Sanguosha:getSkill("gongzhuan") then
+	CORE_MERCUONE:addSkill(gongzhuan)
+	CORE_VEETWO:addSkill(gongzhuan)
+	CORE_EARTHREE:addSkill(gongzhuan)
+	CORE_MARSFOUR:addSkill(gongzhuan)
+	CORE_JUPITIVE:addSkill(gongzhuan)
+	CORE_SATURNIX:addSkill(gongzhuan)
+	CORE_URAVEN:addSkill(gongzhuan)
+	CORE_NEPTEIGHT:addSkill(gongzhuan)
+end
+
+CORE_EARTHREE:addSkill(core_diheng)
+
+EARTHREE_ARMOR:addSkill(core_dijia)
+EARTHREE_ARMOR:addSkill(core_dijia_distance)
+extension:insertRelatedSkills("core_dijia", "#core_dijia_distance")
 
 G_SELF = sgs.General(extension, "G_SELF", "OTHERS", 4, true, false)
 G_SELF_SPACE = sgs.General(extension, "G_SELF_SPACE", "OTHERS", 4, true, true, true)
@@ -16259,20 +17272,20 @@ VVV = sgs.CreateTriggerSkill{
 
 fuwen = sgs.CreateTriggerSkill{
 	name = "fuwen",
-	events = {sgs.CardFinished, sgs.CardResponded, sgs.EventPhaseChanging, sgs.CardsMoveOneTime, sgs.EventPhaseEnd},
+	events = {sgs.CardFinished, --[[sgs.CardResponded,]] sgs.EventPhaseChanging, sgs.CardsMoveOneTime, sgs.EventPhaseEnd},
 	frequency = sgs.Skill_Compulsory,
 	on_trigger = function(self, event, player, data)
 		local room = player:getRoom()
 		if player:getMark("@HITO") < 100 then
-			if (event == sgs.CardFinished or event == sgs.CardResponded) then
+			if (event == sgs.CardFinished --[[or event == sgs.CardResponded]]) then
 				local card = nil
 				if event == sgs.CardFinished then
 					card = data:toCardUse().card
-				else
+				--[[else
 					local response = data:toCardResponse()
 					if response.m_isUse then
 						card = response.m_card
-					end
+					end]]
 				end
 				if card and (card:getHandlingMethod() == sgs.Card_MethodUse) then
 					room:addPlayerMark(player, "@HITO", card:getNumber())
@@ -17055,6 +18068,7 @@ sgs.LoadTranslationTable{
 	["orga"] = "奥尔加",
 	["#RemoveEquipArea"] = "%from 失去了%arg区",
 	["#CardViewAs"] = "%from 的 %card 视为【%arg】",
+	["#GainEffect"] = "%from 获得效果 %arg",
 	["@gdsrecord"] = "请点击“确定”存档",
 	["~gdsrecord"] = "确定：存档",
 	["@luckyrecord"] = "请点击“确定”获得道具",
@@ -17146,6 +18160,8 @@ sgs.LoadTranslationTable{
 	["BGM37"] = "♪ 黒染",
 	["BGM38"] = "♪ MAD-NUG",
 	["BGM39"] = "♪ ヴィルキス～覚醒～",
+	["BGM40"] = "♪ 崖っぷちのヒーロー",
+	["BGM41"] = "♪ Re-RISE",
 	
 	["BGM98"] = "♪ 英霊召喚",
 	["BGM99"] = "♪ いけないボーダーライン",
@@ -17155,7 +18171,7 @@ sgs.LoadTranslationTable{
 	["~IIVS"] = "レオス！！帰ってきてください…お願いっ…！！",
 	["designer:IIVS"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:IIVS"] = "雷奥斯·阿莱",
-	["illustrator:IIVS"] = "wch5621628",
+	["illustrator:IIVS"] = "网络图片",
 	["yuexian"] = "越限",
 	[":yuexian"] = "<b>[1]</b>出牌阶段，你可以增加<b>1</b>点数激活<b><font color='orange'>“日蚀”</font></b>、<b><font color='orange'>“异化”</font></b>或<b><font color='orange'>“神圣”</font></b>，时限直到你的下回合开始前。<br>\z
 	<br>\z
@@ -17186,7 +18202,7 @@ sgs.LoadTranslationTable{
 	["~GUNDAM"] = "誰が、自分だけのために戦うもんか…!",
 	["designer:GUNDAM"] = "高达杀制作组",
 	["cv:GUNDAM"] = "阿姆罗·雷",
-	["illustrator:GUNDAM"] = "wch5621628",
+	["illustrator:GUNDAM"] = "网络图片",
 	--[[["yuanzu"] = "元祖",
 	[":yuanzu"] = "游戏开始时、回合开始时或结束后，你可以获得一名其他角色的一项技能，直到你下一次发动<b>“元祖”</b>。（不可为限定技、觉醒技或主公技）",
 	["$yuanzu"] = "我来让你见识一下，高达不只是白兵战用MS！",
@@ -17213,7 +18229,7 @@ sgs.LoadTranslationTable{
 	["~CHAR_ZAKU"] = "またしても私の前に立ちはだかるか、ガンダム!",
 	["designer:CHAR_ZAKU"] = "高达杀制作组",
 	["cv:CHAR_ZAKU"] = "夏亚·阿兹纳布尔",
-	["illustrator:CHAR_ZAKU"] = "wch5621628",
+	["illustrator:CHAR_ZAKU"] = "网络图片",
 	["xiaya"] = "夏亚",
 	[":xiaya"] = "你可以将一张<font color='red'><b>红色</b></font>牌当【闪】使用或打出。",
 	["huixing"] = "彗星",
@@ -17231,7 +18247,7 @@ sgs.LoadTranslationTable{
 	["~ZETA"] = "やったのか!?光が…広がってゆく…",
 	["designer:ZETA"] = "高达杀制作组",
 	["cv:ZETA"] = "嘉美尤·维达",
-	["illustrator:ZETA"] = "wch5621628",
+	["illustrator:ZETA"] = "网络图片",
 	["bianxing"] = "变形",
 	[":bianxing"] = "出牌阶段限一次，你可以弃置一张牌并转变为<b>“MS形态”</b>或<b>“MA形态”</b>。",
 	["@bianxing"] = "请弃置一张牌并转变为“MS形态”",
@@ -17260,7 +18276,7 @@ sgs.LoadTranslationTable{
 	["~ZETA_WR"] = "やったのか!?光が…広がってゆく…",
 	["designer:ZETA_WR"] = "高达杀制作组",
 	["cv:ZETA_WR"] = "嘉美尤·维达",
-	["illustrator:ZETA_WR"] = "wch5621628",
+	["illustrator:ZETA_WR"] = "网络图片",
 	["chonglang"] = "冲浪",
 	[":chonglang"] = "当你指定【杀】的目标后，你可以选择一项：1. 强制发动<b>“变形”</b>，若如此做，此【杀】不计入次数限制；2. 弃置其一张牌。<br>你与其他角色的距离-1。",
 	["chonglangA"] = "强制变形，令此【杀】不计入次数限制",
@@ -17282,7 +18298,7 @@ sgs.LoadTranslationTable{
 	["~UNICORN_NTD"] = "御免…オードリー…",
 	["designer:UNICORN"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:UNICORN"] = "巴纳吉·林克斯",
-	["illustrator:UNICORN"] = "wch5621628",
+	["illustrator:UNICORN"] = "网络图片",
 	["shenshou"] = "神兽",
 	[":shenshou"] = "当你使用一张<font color='red'><b>红色</b></font>的【杀】指定一名角色为目标后，你可以令其交给你一张<font color='red'><b>红色</b></font>牌，否则此【杀】不可被【闪】响应。",
 	["@@shenshou"] = "请交给 %src 一张<font color='red'><b>红色</b></font>牌，否则此【杀】不可被【闪】响应",
@@ -17311,7 +18327,7 @@ sgs.LoadTranslationTable{
 	["~FA_UNICORN"] = "御免…オードリー…",
 	["designer:FA_UNICORN"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:FA_UNICORN"] = "巴纳吉·林克斯",
-	["illustrator:FA_UNICORN"] = "wch5621628",
+	["illustrator:FA_UNICORN"] = "网络图片",
 	["zhonggong"] = "重攻",
 	[":zhonggong"] = "出牌阶段限一次，你可以失去装备区的一个位置，然后对一名其他角色造成1点伤害。",
 	["qingzhuang"] = "轻装",
@@ -17332,7 +18348,7 @@ sgs.LoadTranslationTable{
 マリーダ・クルス、ここまでです…",
 	["designer:KSHATRIYA"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:KSHATRIYA"] = "玛莉妲·库鲁斯",
-	["illustrator:KSHATRIYA"] = "wch5621628",
+	["illustrator:KSHATRIYA"] = "网络图片",
 	["qingyu"] = "青羽",
 	[":qingyu"] = "弃牌阶段弃牌后，你可以依次将被弃置的牌中所有：<br>\z
 ♠牌当一张【南蛮入侵】、<br>\z
@@ -17364,7 +18380,7 @@ sgs.LoadTranslationTable{
 	["~SINANJU"] = "まさか…こんな可能性がっ…!",
 	["designer:SINANJU"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:SINANJU"] = "弗尔·伏朗托",
-	["illustrator:SINANJU"] = "Sankies",
+	["illustrator:SINANJU"] = "网络图片", --"Sankies",
 	["zaishi"] = "再世",
 	-- 旧版：[":zaishi"] = "摸牌阶段摸牌时，你可以放弃摸牌，然后展示你的手牌，你重复摸牌，直到你拥有<font color='red'><b>三张红色</b></font>手牌，或以此法获得四张牌。",
 	[":zaishi"] = "摸牌阶段摸牌后，你可以亮出牌堆顶的两张牌，然后获得其中一张<font color='red'><b>红色</b></font>牌。",
@@ -17383,7 +18399,7 @@ sgs.LoadTranslationTable{
 両者を分けたのは…運だ",
 	["designer:ReZEL"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:ReZEL"] = "诺姆·帕西考克",
-	["illustrator:ReZEL"] = "Sankies",
+	["illustrator:ReZEL"] = "网络图片", --"Sankies",
 	["duilie"] = "队列",
 	[":duilie"] = "准备阶段开始时，你可以进行一次判定，根据判定牌获得相应效果，直到你的下回合开始前：<br>\z
 <b>单数</b>：你使用点数为<b>单数</b>的牌时无距离限制。<br>\z
@@ -17416,7 +18432,7 @@ sgs.LoadTranslationTable{
 	["~DELTA_PLUS"] = "みんなで俺を否定するのか…!",
 	["designer:DELTA_PLUS"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:DELTA_PLUS"] = "利迪·马瑟纳斯",
-	["illustrator:DELTA_PLUS"] = "wch5621628",
+	["illustrator:DELTA_PLUS"] = "网络图片",
 	["xiezhan"] = "协战",
 	[":xiezhan"] = "出牌阶段，你可以将一张装备牌置于你攻击范围内的一名其他角色的装备区里，视为其对你选择的另一名角色使用一张<b><font color='red'>红色</font></b>【杀】。",
 	["xiezhancard"] = "协战",
@@ -17435,7 +18451,7 @@ sgs.LoadTranslationTable{
 	["~JESTA"] = "",
 	["designer:JESTA"] = "高达杀制作组",
 	["cv:JESTA"] = "奈吉·盖瑞特、达里尔·麦金尼斯、瓦茨·斯特普尼",
-	["illustrator:JESTA"] = "wch5621628",
+	["illustrator:JESTA"] = "网络图片",
 	["zhanshi"] = "战式",
 	[":zhanshi"] = "当你使用一张<b>黑色</b>基本牌后，你可以视为使用任意一张通常锦囊，若此牌只有一个目标，你获得一次防具效果（至多一项，且装备区有防具牌时效果无效），直到你的下回合开始前。",
 	["heixing"] = "黑星",
@@ -17449,7 +18465,7 @@ sgs.LoadTranslationTable{
 	["~BYARLANT_C"] = "",
 	["designer:BYARLANT_C"] = "高达杀制作组",
 	["cv:BYARLANT_C"] = "戴斯·罗宾",
-	["illustrator:BYARLANT_C"] = "wch5621628",
+	["illustrator:BYARLANT_C"] = "网络图片",
 	["zhenya"] = "镇压",
 	[":zhenya"] = "准备阶段开始时，你指定两名其他角色或摸一张牌；当你于本回合对其中一名指定角色使用【杀】或【射击】后，你可以视为对另一名指定角色使用【决斗】或【过河拆桥】。",
 	["quzhu"] = "驱逐",
@@ -17467,7 +18483,7 @@ sgs.LoadTranslationTable{
 	["~BANSHEE"] = "私は…ガンダム?",
 	["designer:BANSHEE"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:BANSHEE"] = "普路十二",
-	["illustrator:BANSHEE"] = "wch5621628",
+	["illustrator:BANSHEE"] = "网络图片",
 	["mengshi"] = "猛狮",
 	[":mengshi"] = "当你使用一张<b>黑色</b>的【杀】指定一名角色为目标后，你可以将其装备区里的一张牌置于其手牌，若如此做，你于此阶段可额外使用一张【杀】。",
 	["#mengshislash"] = "猛狮",
@@ -17496,7 +18512,7 @@ sgs.LoadTranslationTable{
 	["~NORN"] = "ガンダム…ガンダム…ガンダム…ガンダム!! ガン……ッ",
 	["designer:NORN"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:NORN"] = "利迪·马瑟纳斯",
-	["illustrator:NORN"] = "wch5621628",
+	["illustrator:NORN"] = "网络图片",
 	["shenshi"] = "神狮",
 	--[":shenshi"] = "出牌阶段结束时，你可以将一至三张手牌明置于一名其他角色的手牌里，称为<b>“破”</b>。其他角色的结束阶段开始时，若其拥有<b>“破”</b>，你对其造成1点伤害，将其所有<b>“破”</b>置入弃牌堆。",
 	[":shenshi"] = "当你指定或成为<b>黑色</b>【杀】的目标后，你可以令此【杀】视为【决斗】（计入【杀】的使用次数）。",
@@ -17538,7 +18554,7 @@ sgs.LoadTranslationTable{
 ミシェル：だね",
 	["designer:PHENEX"] = "高达杀制作者",
 	["cv:PHENEX"] = "莉塔·贝尔纳尔/乔纳·巴修塔",
-	["illustrator:PHENEX"] = "Sankies",
+	["illustrator:PHENEX"] = "网络图片", --"Sankies",
 	["shenniao"] = "神鸟",
 	[":shenniao"] = "出牌阶段限一次，你可以弃置一至两张基本牌，令等量名其他角色的装备无效，直到其下回合结束，若弃置的牌中有【挡】，则视为对其使用【杀】。",
 	["$ShenniaoNullify"] = "%to 的装备由于“%arg”效果无效，直到其下回合结束",
@@ -17566,7 +18582,7 @@ sgs.LoadTranslationTable{
 	["~EX_S"] = "",
 	["designer:EX_S"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:EX_S"] = "僚·鲁兹/ALICE",
-	["illustrator:EX_S"] = "wch5621628",
+	["illustrator:EX_S"] = "网络图片",
 	["fanshe"] = "反射",
 	[":fanshe"] = "出牌阶段限一次，你可以亮出牌堆顶的一张牌，若为<b><font color='red'>红色</font></b>，将其置于一名其他角色的武将牌上，称为<b><font color='red'>“INCOM”</font></b>，本回合你使用的牌由<b><font color='red'>“INCOM”</font></b>角色计算距离，且视为<b><font color='red'>“INCOM”</font></b>角色使用（你为伤害来源）。结束阶段开始时，你回收<b><font color='red'>“INCOM”</font></b>。",
 	["@fanshe"] = "请将<b><font color='red'>“INCOM”</font></b>置于一名其他角色的武将牌上",
@@ -17579,7 +18595,7 @@ sgs.LoadTranslationTable{
 	["~HYAKU_SHIKI"] = "家族共々死刑になるぞ!停戦信号の見落としは!",
 	["designer:HYAKU_SHIKI"] = "高达杀制作组",
 	["cv:HYAKU_SHIKI"] = "古华多罗·巴兹纳",
-	["illustrator:HYAKU_SHIKI"] = "VerBiKeo（等神）",
+	["illustrator:HYAKU_SHIKI"] = "网络图片", --"VerBiKeo（等神）",
 	["luashipo"] = "识破",
 	[":luashipo"] = "出牌阶段，你可以将一张除【无懈可击】外的锦囊牌置于你的武将牌上，称为<b>“历战”</b>（至多三张）。你可以将一张<b>“历战”</b>牌当【无懈可击】使用。",
 	["lizhan"] = "历战",
@@ -17599,7 +18615,7 @@ sgs.LoadTranslationTable{
 	["~F91"] = "父さん…僕どうすればいいんだ…!",
 	["designer:F91"] = "高达杀制作组",
 	["cv:F91"] = "西布克·亚诺",
-	["illustrator:F91"] = "wch5621628",
+	["illustrator:F91"] = "网络图片",
 	["fangcheng"] = "方程",
 	[":fangcheng"] = "<b><font color='blue'>锁定技，</font></b>当其他角色的方块牌或点数为9、A的牌，因弃置或判定而置入弃牌堆时，你获得此牌及等量<b>“残影”</b>标记；当你失去最后的手牌后，你弃置所有<b>“残影”</b>标记并摸等量的牌。",
 	["canying"] = "残影",
@@ -17626,7 +18642,7 @@ sgs.LoadTranslationTable{
 	["~X1"] = "キンケドゥ…? キンケドゥ?! …シーブックゥゥーッ! ",
 	["designer:X1"] = "高达杀制作组",
 	["cv:X1"] = "金凯杜·那乌",
-	["illustrator:X1"] = "wch5621628",
+	["illustrator:X1"] = "网络图片",
 	["haidao"] = "海盗",
 	[":haidao"] = "当你使用以下的牌后：<br>\z
 武器牌：你可以视为随机使用一张【杀】或【射击】。<font color='grey'>&lt;斩刀破坏枪&gt;</font><br>\z
@@ -17665,7 +18681,7 @@ sgs.LoadTranslationTable{
 	["~SHINING"] = "駄目だ……駄目だ駄目だぁッ!!",
 	["designer:SHINING"] = "高达杀制作组",
 	["cv:SHINING"] = "多蒙·卡修",
-	["illustrator:SHINING"] = "wch5621628",
+	["illustrator:SHINING"] = "网络图片",
 	["shanguang"] = "闪光",
 	[":shanguang"] = "出牌阶段限一次，你可以弃置一张【闪】并令攻击范围内的一名其他角色选择一项：1.弃置一张装备牌；2.受到你造成的1点伤害。",
 	["@@shanguang"] = "请弃置一张装备牌，否则受到1点伤害",
@@ -17689,7 +18705,7 @@ sgs.LoadTranslationTable{
 	["~GOD"] = "死ぬ…俺が…?",
 	["designer:GOD"] = "高达杀制作组",
 	["cv:GOD"] = "多蒙·卡修",
-	["illustrator:GOD"] = "wch5621628",
+	["illustrator:GOD"] = "网络图片",
 	["shenzhang"] = "神掌",
 	[":shenzhang"] = "出牌阶段限一次，你可以弃置一张红桃牌并令攻击范围内的一名其他角色选择一项：1.弃置一张装备牌；2.受到你造成的1点火焰伤害（<b>“明镜止水”</b>时弃置红桃<font color='red'>K</font>则伤害+1）。",
 	["@@shenzhang"] = "请弃置一张装备牌，否则受到%src点火焰伤害",
@@ -17733,7 +18749,7 @@ sgs.LoadTranslationTable{
 本物のキング・オブ・ハート…",
 	["designer:MASTER"] = "高达杀制作组",
 	["cv:MASTER"] = "东方不败",
-	["illustrator:MASTER"] = "wch5621628",
+	["illustrator:MASTER"] = "网络图片",
 	["anzhang"] = "暗掌",
 	[":anzhang"] = "当你受到伤害值为1的伤害时，你可以弃置一张黑桃牌并令伤害来源选择一项：1.弃置一张装备牌；2.防止此伤害并受到你造成的1点雷电伤害。",
 	["@anzhang"] = "请弃置一张黑桃牌发动技能“暗掌”",
@@ -17770,7 +18786,7 @@ sgs.LoadTranslationTable{
 	["~WZ"] = "俺は…俺は…俺は、俺は死なない…!",
 	["designer:WZ"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:WZ"] = "希罗·尤",
-	["illustrator:WZ"] = "Sankies",
+	["illustrator:WZ"] = "网络图片", --"Sankies",
 	["wzpoint"] = "点数特效",
 	[":wzpoint"] = "<b>{X}</b>出牌阶段，你可以花费所有点数，然后摸等量张牌。",
 	["feiyi"] = "飞翼",
@@ -17805,7 +18821,7 @@ sgs.LoadTranslationTable{
 	さらばだ、我が妹!",
 	["designer:EPYON"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:EPYON"] = "米利亚尔特·匹斯克拉福特",
-	["illustrator:EPYON"] = "Sankies",
+	["illustrator:EPYON"] = "网络图片", --"Sankies",
 	["qishi"] = "骑士",
 	[":qishi"] = "<b><font color='blue'>锁定技，</font></b>你的【南蛮入侵】、【万箭齐发】及【火攻】均视为【杀】；你的攻击范围始终为1。",
 	["mosu"] = "魔速",
@@ -17833,7 +18849,7 @@ sgs.LoadTranslationTable{
 	["~WZC"] = "任務…完了…自爆する",
 	["designer:WZC"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:WZC"] = "希罗·尤",
-	["illustrator:WZC"] = "Sankies",
+	["illustrator:WZC"] = "网络图片", --"Sankies",
 	["shuangpao"] = "双炮",
 	-- 旧版：[":shuangpao"] = "出牌阶段限一次，你可以失去1点体力，若如此做，你本回合使用【杀】对距离1以外的目标角色造成的伤害+1。",
 	[":shuangpao"] = "出牌阶段限一次，你可以失去1点体力并摸一张牌，若如此做，你本回合使用【杀】时可额外指定一个目标，若仅指定一个目标，此【杀】造成的伤害+1。",
@@ -17861,7 +18877,7 @@ sgs.LoadTranslationTable{
 	["~DSH"] = "くっそぉ~、結構な仕事だったぜ",
 	["designer:DSH"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:DSH"] = "迪奥·麦克斯维尔",
-	["illustrator:DSH"] = "Sankies",
+	["illustrator:DSH"] = "网络图片", --"Sankies",
 	["yindun"] = "隐遁",
 	[":yindun"] = "结束阶段开始时，你可以摸一张牌，然后将你的武将牌翻面；当你的武将牌背面朝上时，你不能成为【杀】的目标。",
 	["ansha"] = "暗杀",
@@ -17876,7 +18892,7 @@ sgs.LoadTranslationTable{
 	["~HAC"] = "始めるか、俺の自爆ショーを…",
 	["designer:HAC"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:HAC"] = "多洛华·巴顿",
-	["illustrator:HAC"] = "Sankies",
+	["illustrator:HAC"] = "网络图片", --"Sankies",
 	["gelin"] = "格林",
 	-- 旧版：[":gelin"] = "游戏开始时，你将牌堆顶的十张牌移出游戏，称为<b>“弹”</b>；你可以将一张<b>“弹”</b>当【杀】、两张<b>“弹”</b>当【闪】使用或打出。",
 	[":gelin"] = "游戏开始时，你将牌堆顶的十张牌移出游戏，称为<b>“弹”</b>；你可以将一张<b>“弹”</b>当【扩散射击】使用、两张<b>“弹”</b>当【闪】使用或打出；你以此法使用或打出【闪】时，你可以将一张手牌当【万箭齐发】使用。",
@@ -17894,7 +18910,7 @@ sgs.LoadTranslationTable{
 	["~SANDROCK"] = "これ以上は戦えない…",
 	["designer:SANDROCK"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:SANDROCK"] = "卡托鲁·拉贝巴·温纳",
-	["illustrator:SANDROCK"] = "Sankies",
+	["illustrator:SANDROCK"] = "网络图片", --"Sankies",
 	["shuanglian"] = "双镰",
 	["shuangliancard"] = "双镰",
 	[":shuanglian"] = "当你使用【杀】时，你可以弃置一张【闪】，令攻击范围内的一名其他角色打出一张【闪】，否则你对其造成1点伤害；当你使用或打出【闪】时，你可以将你的武将牌翻面，视为对一个目标使用一张【杀】。",
@@ -17919,7 +18935,7 @@ sgs.LoadTranslationTable{
 	["~ALTRON"] = "哪咤，在暗夜中沉睡吧",
 	["designer:ALTRON"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:ALTRON"] = "张五飞",
-	["illustrator:ALTRON"] = "Sankies",
+	["illustrator:ALTRON"] = "网络图片", --"Sankies",
 	["shuanglong"] = "双龙",
 	["shuanglong1"] = "双龙",
 	["shuanglong2"] = "双龙",
@@ -17938,7 +18954,7 @@ sgs.LoadTranslationTable{
 	["~DX"] = "だめぇ!",
 	["designer:DX"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:DX"] = "卡洛德·兰 & 蒂法·雅蒂尔",
-	["illustrator:DX"] = "Sankies",
+	["illustrator:DX"] = "网络图片", --"Sankies",
 	["yueguang"] = "月光",
 	[":yueguang"] = "<b><font color='blue'>锁定技，</font></b>准备阶段开始时，你须进行一次判定，若为<b>黑色</b>，你增加1点数，若为<font color='red'><b>红色</b></font>，你减少1点数。<br>\z
 	<br>\z
@@ -17976,7 +18992,7 @@ sgs.LoadTranslationTable{
 	["~GINN"] = "可恶……脱出！",
 	["designer:GINN"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:GINN"] = "米基尔·艾曼",
-	["illustrator:GINN"] = "Sankies",
+	["illustrator:GINN"] = "网络图片", --"Sankies",
 	["laobing"] = "老兵",
 	[":laobing"] = "当你进行判定前，你可以声明一种花色，若该次判定牌的花色与你声明的相同，你可以回复1点体力并重新进行判定；若花色不同，你获得判定牌。",
 	["baopo"] = "爆破",
@@ -18013,7 +19029,7 @@ sgs.LoadTranslationTable{
 勝てるわけがないんだ!",
 	["designer:STRIKE"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:STRIKE"] = "基拉·大和",
-	["illustrator:STRIKE"] = "Sankies",
+	["illustrator:STRIKE"] = "网络图片", --"Sankies",
 	["$huanzhuang1"] = "パック、換装を!",
 	["$huanzhuang2"] = "ストライカーパックを換装します!",
 	["$huanzhuang3"] = "エールストライカーを!",
@@ -18032,7 +19048,7 @@ sgs.LoadTranslationTable{
 	["~AEGIS"] = "……尼哥路！",
 	["designer:AEGIS"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:AEGIS"] = "亚斯兰·察拉",
-	["illustrator:AEGIS"] = "wch5621628",
+	["illustrator:AEGIS"] = "网络图片",
 	["$jiechi1"] = "我说过我要向你开枪！",
 	["$jiechi2"] = "向他开枪…这次一定要！",
 	["$jiechi3"] = "向基拉开枪…这次一定要！",
@@ -18052,7 +19068,7 @@ sgs.LoadTranslationTable{
 	["~BUSTER"] = "嘁…界限高度么？",
 	["designer:BUSTER"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:BUSTER"] = "迪亚卡·艾尔斯曼",
-	["illustrator:BUSTER"] = "wch5621628",
+	["illustrator:BUSTER"] = "网络图片",
 	["$shuangqiang1"] = "（口哨声）…又一个！",
 	["$shuangqiang2"] = "GREAT！",
 	["$zuzhuang1"] = "我不会让你在此再上前！",
@@ -18070,7 +19086,7 @@ sgs.LoadTranslationTable{
 	["~DUEL_AS"] = "痛い…!痛い痛いぃ!!!",
 	["designer:DUEL_AS"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:DUEL_AS"] = "伊撒古·玖尔",
-	["illustrator:DUEL_AS"] = "wch5621628",
+	["illustrator:DUEL_AS"] = "网络图片",
 	["$sijue1"] = "この一撃、受けてみろ!",
 	["$sijue2"] = "イザーク様をなめるなよ!",
 	["$pojia1"] = "さぁ、見せてやるぞ! コーディネーターの力を!",
@@ -18092,13 +19108,13 @@ sgs.LoadTranslationTable{
 	["~BLITZ"] = "母さん…僕の、ピアノ…",
 	["designer:BLITZ"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:BLITZ"] = "尼哥路·阿玛菲",
-	["illustrator:BLITZ"] = "wch5621628",
+	["illustrator:BLITZ"] = "网络图片",
 	["BLITZ_Y"] = "迅雷",
 	["#BLITZ_Y"] = "消失的高达",
 	["~BLITZ_Y"] = "母さん…僕の、ピアノ…",
 	["designer:BLITZ_Y"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:BLITZ_Y"] = "尼哥路·阿玛菲",
-	["illustrator:BLITZ_Y"] = "wch5621628",
+	["illustrator:BLITZ_Y"] = "网络图片",
 	["$yinxian1"] = "ミラージュコロイド!",
 	["$yinxian2"] = "僕の姿が、見えないはずです!",
 	["$yinxian3"] = "あなたには僕が見えないはずだ!",
@@ -18123,7 +19139,7 @@ sgs.LoadTranslationTable{
 	["~FREEDOM"] = "僕のせいで、僕のせいで!",
 	["designer:FREEDOM"] = "wch5621628 & Sankies & NOS7IM & lulux",
 	["cv:FREEDOM"] = "基拉·大和",
-	["illustrator:FREEDOM"] = "Sankies",
+	["illustrator:FREEDOM"] = "网络图片", --"Sankies",
 	["$helie1"] = "想いだけでも、力だけでも…!",
 	["$helie2"] = "僕には…やれるだけの力がある!",
 	["$jiaoxie1"] = "そんなに死にたいのか!",
@@ -18146,7 +19162,7 @@ sgs.LoadTranslationTable{
 	["#JUSTICE"] = "正义之剑",
 	["designer:JUSTICE"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:JUSTICE"] = "亚斯兰·察拉",
-	["illustrator:JUSTICE"] = "Sankies",
+	["illustrator:JUSTICE"] = "网络图片", --"Sankies",
 	["$helie3"] = "军方对这次战斗并没有下达任何命令。",
 	["$helie4"] = "这次介入…是我个人的意思。",
 	["$shouwang1"] = "在这种地方，怎么可以让你死掉!",
@@ -18169,7 +19185,7 @@ sgs.LoadTranslationTable{
 	["#CFR"] = "恶之三兵器",
 	["designer:CFR"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:CFR"] = "奥尔加·萨布纳克&夏尼·安德拉斯&古朗度·布路",
-	["illustrator:CFR"] = "Sankies",
+	["illustrator:CFR"] = "网络图片", --"Sankies",
 	["$wenshen1"] = "うざいんだよ!",
 	["$wenshen2"] = "オラ、いくぜ!",
 	["$jinduan1"] = "お前、お前、お前ェッ!!",
@@ -18182,7 +19198,7 @@ sgs.LoadTranslationTable{
 	["~PERFECT_STRIKE"] = "切~这战力差，无能为力吗？",
 	["designer:PERFECT_STRIKE"] = "高达杀制作组",
 	["cv:PERFECT_STRIKE"] = "穆·拉·弗拉加",
-	["illustrator:PERFECT_STRIKE"] = "wch5621628",
+	["illustrator:PERFECT_STRIKE"] = "网络图片",
 	["quanyu"] = "全域",
 	[":quanyu"] = "若你拥有<b>“电池”</b>标记，你可发动以下效果：<br>\z
 <font color='#aa3845'>❶</font>准备或结束阶段开始时，你可以摸一张牌并选择一项：1.使用一张【杀】；2.弃置一张手牌。<font color='#aa3845'>&lt;翔翼&gt;</font><br>\z
@@ -18197,7 +19213,7 @@ sgs.LoadTranslationTable{
 	["quanyu_L1"] = "此回合攻击范围+1",
 	["quanyu_L2"] = "此阶段可额外使用一张【射击】", -- 旧版：此阶段可额外使用一张【杀】
 	["dianhao"] = "电耗",
-	[":dianhao"] = "<img src=\"image/mark/@battery.png\"><b><font color='blue'>锁定技，</font></b>游戏开始时，你获得5个<b>“电池”</b>标记；当你发动<b>“全域”</b>时，你失去1个<b>“电池”</b>；当你回复1点体力时，你获得1个<b>“电池”</b>（至多5个）。",
+	[":dianhao"] = "<img src=\"image/mark/@battery.png\"><b><font color='blue'>锁定技，</font></b>游戏开始时，你获得4个<b>“电池”</b>标记；当你发动<b>“全域”</b>时，你失去1个<b>“电池”</b>；当你回复1点体力时，你获得1个<b>“电池”</b>（至多4个）。",
 	["@battery"] = "电池",
 	["#quanyu_A"] = "“%arg” - <span style=\"background-color: white\"><font color='#aa3845'>&lt;翔翼&gt;</font></span>",
 	["#quanyu_S1"] = "“%arg” - <span style=\"background-color: white\"><font color='#6678c9'>&lt;巨剑&gt;</font></span>：%card 对 %to 造成的伤害+1",
@@ -18222,7 +19238,7 @@ sgs.LoadTranslationTable{
 	["#PROVIDENCE"] = "终末之光",
 	["designer:PROVIDENCE"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:PROVIDENCE"] = "劳·鲁·克鲁泽",
-	["illustrator:PROVIDENCE"] = "wch5621628",
+	["illustrator:PROVIDENCE"] = "网络图片",
 	["$helie5"] = "存分に殺し合うがいい!",
 	["$helie6"] = "私を止められはせぬ!!",
 	["$longqi1"] = "これが人の夢!人の望み!!人の業!!!",
@@ -18235,11 +19251,11 @@ sgs.LoadTranslationTable{
 	["~CAG"] = "あぁ…嫌…死ぬの…嫌ぁーっ!",
 	["designer:CAG"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:CAG"] = "史汀·奥古利&奥尔·尼达&史汀娜·露茜",
-	["illustrator:CAG"] = "wch5621628",
+	["illustrator:CAG"] = "网络图片",
 	["hundun"] = "混沌",
 	[":hundun"] = "当你的武将牌翻至正面朝上时，你可以视为对一至两名其他角色使用一张【杀】。",
 	["@hundun"] = "你想发动技能“混沌”视为对一至两名其他角色使用一张【杀】吗？",
-	["~hundun"] = "选择角色→确定",
+	["~hundun"] = "选择目标→确定",
 	["hunduncard"] = "混沌",
 	["shenyuan"] = "深渊",
 	[":shenyuan"] = "当你受到<b><font color='red'>红色</font></b>牌造成的伤害时，你可以弃置一张手牌并将武将牌翻面，若如此做，此伤害-1。",
@@ -18277,7 +19293,7 @@ sgs.LoadTranslationTable{
 	["#IMPULSE"] = "新生之鸟",
 	["designer:IMPULSE"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:IMPULSE"] = "真·飞鸟",
-	["illustrator:IMPULSE"] = "Sankies",
+	["illustrator:IMPULSE"] = "网络图片", --"Sankies",
 	["$daohe1"] = "また戦争がしたいのか! アンタ達は!!",
 	["$daohe2"] = "どんな敵とでも、戦ってやるさ!",
 	["$daohe3"] = "なんでそんなに殺したいんだ!",
@@ -18294,7 +19310,7 @@ sgs.LoadTranslationTable{
 	["~FREEDOM_D"] = "僕のせいで、僕のせいで!",
 	["designer:FREEDOM_D"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:FREEDOM_D"] = "基拉·大和",
-	["illustrator:FREEDOM_D"] = "Sankies",
+	["illustrator:FREEDOM_D"] = "网络图片", --"Sankies",
 	["xinnian"] = "信念",
 	[":xinnian"] = "<b><font color='blue'>锁定技，</font></b>你的回合内，所有其他角色的非觉醒技无效；当你受到伤害时，你失去1点体力并防止此伤害。",
 	["luanzhan"] = "乱战",
@@ -18310,7 +19326,7 @@ sgs.LoadTranslationTable{
 	["~SAVIOUR"] = "就算是这样，也不会挽回些什么！",
 	["designer:SAVIOUR"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:SAVIOUR"] = "亚斯兰·察拉",
-	["illustrator:SAVIOUR"] = "wch5621628",
+	["illustrator:SAVIOUR"] = "网络图片",
 	["shanzhuan"] = "闪转",
 	[":shanzhuan"] = "当你使用或打出一张【闪】时，你可以摸一张牌并展示之，若为【杀】，你可以使用之，若为<font color='red'><b>红色</b></font>，你可额外指定一个目标。",
 	["zhongcheng"] = "忠诚",
@@ -18325,7 +19341,7 @@ sgs.LoadTranslationTable{
 	["~DESTROY"] = "嫌ぁ!死ぬのは嫌ッ!!",
 	["designer:DESTROY"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:DESTROY"] = "史汀娜·露茜",
-	["illustrator:DESTROY"] = "wch5621628",
+	["illustrator:DESTROY"] = "网络图片",
 	["huohai"] = "火海",
 	[":huohai"] = "<b><font color='blue'>锁定技，</font></b>准备阶段开始时，视为你对所有没有手牌的其他角色使用一张火【杀】。",
 	["tiebi"] = "铁壁",
@@ -18343,7 +19359,7 @@ sgs.LoadTranslationTable{
 	化不可能为可能的…",
 	["designer:AKATSUKI"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:AKATSUKI"] = "穆·拉·弗拉加",
-	["illustrator:AKATSUKI"] = "wch5621628",
+	["illustrator:AKATSUKI"] = "网络图片",
 	["bachi"] = "八呎",
 	-- 旧版：[":bachi"] = "当你成为<b><font color='red'>红色</font></b>【杀】的目标时，你可以弃置一张牌并转移给一至两名其他角色。",
 	[":bachi"] = "当你成为<b><font color='red'>红色</font></b>【杀】或<b><font color='red'>红色</font></b>【射击】的目标时，你可以弃置一张牌并转移给一至两名其他角色。",
@@ -18365,7 +19381,7 @@ sgs.LoadTranslationTable{
 	["~AKATSUKI_OOWASHI"] = "地球军的新型机动兵器……父亲你这个叛徒！",
 	["designer:AKATSUKI_OOWASHI"] = "高达杀制作组",
 	["cv:AKATSUKI_OOWASHI"] = "卡嘉莲·由拉·阿斯哈",
-	["illustrator:AKATSUKI_OOWASHI"] = "wch5621628",
+	["illustrator:AKATSUKI_OOWASHI"] = "网络图片",
 	["dajiu"] = "大鹫",
 	[":dajiu"] = "当你受到1点伤害后，你可以摸一张牌并展示之，若为基本牌，你弃置伤害来源一张牌；弃牌阶段开始时，你可以使用一张【杀】，若为<b><font color='red'>红色</font></b>，你可额外指定一个目标；你与其他角色的距离-1。",
 	["@dajiu_slash"] = "你可以使用一张【杀】，若为<b><font color='red'>红色</font></b>，你可额外指定一个目标",
@@ -18382,7 +19398,7 @@ sgs.LoadTranslationTable{
 	僕らはまた、花を植えるよ…きっと",
 	["designer:SF"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:SF"] = "基拉·大和",
-	["illustrator:SF"] = "wch5621628",
+	["illustrator:SF"] = "网络图片",
 	["daijin"] = "殆烬",
 	[":daijin"] = "出牌阶段限一次，你可以将两张手牌当火【杀】使用，此【杀】可指定至多等量目标且无距离限制，对目标角色造成伤害后，令其一项非觉醒技无效，直到其下回合结束。",
 	["daijincard"] = "殆烬",
@@ -18405,7 +19421,7 @@ sgs.LoadTranslationTable{
 	["~IJ"] = "これでは、何も変えられない…",
 	["designer:IJ"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:IJ"] = "亚斯兰·察拉",
-	["illustrator:IJ"] = "wch5621628",
+	["illustrator:IJ"] = "网络图片",
 	["hanwei"] = "捍卫",
 	[":hanwei"] = "当你使用【杀】指定一个目标后，若你的装备区有：<b>武器</b>或<b>防具</b>，你可弃置其装备区里的一张牌；<b>坐骑</b>，你可令其使用两张【闪】抵消。",
 	["hanwei:throw"] = "你想发动技能“捍卫”弃置 %src 装备区里的一张牌吗？",
@@ -18431,7 +19447,7 @@ sgs.LoadTranslationTable{
 	["~DESTINY"] = "あんたは一体、何なんだぁ!?",
 	["designer:DESTINY"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:DESTINY"] = "真·飞鸟",
-	["illustrator:DESTINY"] = "wch5621628",
+	["illustrator:DESTINY"] = "网络图片",
 	["feiniao"] = "飞鸟",
 	[":feiniao"] = "<b><font color='blue'>锁定技，</font></b>根据你的攻击范围，你拥有以下效果：<br>\z
 1：你使用的普通【杀】视为雷【杀】；<font color='grey'>&lt;掌中炮&gt;</font><br>\z
@@ -18460,11 +19476,11 @@ sgs.LoadTranslationTable{
 	["~LEGEND"] = "啊啊啊————!!!",
 	["designer:LEGEND"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:LEGEND"] = "雷·札·巴雷尔",
-	["illustrator:LEGEND"] = "wch5621628",
+	["illustrator:LEGEND"] = "网络图片",
 	["jiqi"] = "极骑",
 	[":jiqi"] = "当你使用或打出一张有点数的【闪】时，你可以亮出牌堆顶的2X张牌，若有与【闪】点数差为1的牌，你获得之，若有与【闪】点数相同的牌，你可以令至多X名其他角色选择一项：1.打出一张【闪】；2.受到你造成的1点伤害。（X为你的体力值）",
 	["@jiqi"] = "你可以令至多X名其他角色选择一项：1.打出一张【闪】；2.受到你造成的1点伤害。（X为你的体力值）",
-	["~jiqi"] = "选择角色→确定",
+	["~jiqi"] = "选择目标→确定",
 	["kelong"] = "克隆",
 	[":kelong"] = "你可以将对你造成伤害的牌置于你的武将牌上，称为<b>“克隆”</b>；你可以将一张<b>“克隆”</b>当【闪】使用或打出。",
 	["$jiqi1"] = "敌人…由我来击落。",
@@ -18477,7 +19493,7 @@ sgs.LoadTranslationTable{
 	["~SP_DESTINY"] = "",
 	["designer:SP_DESTINY"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:SP_DESTINY"] = "真·飞鸟",
-	["illustrator:SP_DESTINY"] = "Sankies",
+	["illustrator:SP_DESTINY"] = "网络图片", --"Sankies",
 	["shanshuo"] = "闪烁",
 	[":shanshuo"] = "出牌阶段结束时，你可以将任意数量的牌至于武将牌上，称为<b>“翼”</b>；你可以在合理的时机使用或打出<b>“翼”</b>；每有一张<b>“翼”</b>，你计算与其他角色的距离便-1。",
 	["&yi"] = "翼",
@@ -18493,7 +19509,7 @@ sgs.LoadTranslationTable{
 	["~ASTRAY_RED"] = "くっそぉ…俺のレッドフレームが…",
 	["designer:ASTRAY_RED"] = "高达杀制作组",
 	["cv:ASTRAY_RED"] = "罗·裘尔",
-	["illustrator:ASTRAY_RED"] = "wch5621628",
+	["illustrator:ASTRAY_RED"] = "网络图片",
 	["jianhun"] = "剑魂",
 	[":jianhun"] = "出牌阶段限一次，你可以将一张<font color='red'><b>红色</b></font>牌当【酒】使用，然后置于武将牌上，称为<font color='red'><b>“魂”</b></font>（至多三张），本回合你根据此<font color='red'><b>“魂”</b></font>的花色获得以下效果。<br>\z
 红桃：攻击范围+1，你使用【杀】指定目标后可弃置其一张牌。<br>\z
@@ -18524,7 +19540,7 @@ sgs.LoadTranslationTable{
 、酷い有り様だ",
 	["designer:ASTRAY_BLUE"] = "高达杀制作组",
 	["cv:ASTRAY_BLUE"] = "叢雲·劾",
-	["illustrator:ASTRAY_BLUE"] = "wch5621628",
+	["illustrator:ASTRAY_BLUE"] = "网络图片",
 	["luaqiangwu"] = "强武",
 	[":luaqiangwu"] = "当你造成伤害后，你可以摸一张牌，然后弃置一张牌，根据弃置牌的类型获得以下效果，直到你的下回合开始前。<br>\z
 基本牌：你可以将一张黑桃牌当【挡】使用，若转化牌为【杀】，视为反击【挡】。<br>\z
@@ -18549,7 +19565,7 @@ sgs.LoadTranslationTable{
 	["~STRIKE_NOIR"] = "作戦続行不可能…",
 	["designer:STRIKE_NOIR"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:STRIKE_NOIR"] = "史威恩·卡尔·巴亚",
-	["illustrator:STRIKE_NOIR"] = "wch5621628",
+	["illustrator:STRIKE_NOIR"] = "网络图片",
 	["huantong"] = "幻痛",
 	[":huantong"] = "当你需要使用或打出【闪】时，你可以将一张<b>黑色</b>牌当【铁索连环】使用，若如此做，视为你使用或打出【闪】。处于<b>“连环状态”</b>的其他角色视为在你的攻击范围内。",
 	["@huantong"] = "你可以将一张黑色牌当【铁索连环】使用，视为你使用或打出【闪】",
@@ -18568,7 +19584,7 @@ sgs.LoadTranslationTable{
 	["~EXIA"] = "エクシアァァァ!",
 	["designer:EXIA"] = "高达杀制作组",
 	["cv:EXIA"] = "刹那·F·塞尔",
-	["illustrator:EXIA"] = "修",
+	["illustrator:EXIA"] = "网络图片", --"修",
 	["yuanjian"] = "原剑",
 	[":yuanjian"] = "当你使用【杀】时，若此【杀】花色为：<br>\z
 <b>①</b>黑桃：无视防具。<br>\z
@@ -18596,7 +19612,7 @@ sgs.LoadTranslationTable{
 	["~DYNAMES"] = "父さん…母さん…エイミー…",
 	["designer:DYNAMES"] = "高达杀制作组",
 	["cv:DYNAMES"] = "洛奥·史当斯/尼尔·狄兰提",
-	["illustrator:DYNAMES"] = "wch5621628",
+	["illustrator:DYNAMES"] = "网络图片",
 	["jvji"] = "狙击",
 	[":jvji"] = "你可以将【杀】当【射击】使用；当你指定【射击】的目标后，若为转化牌，或其手牌数小于或等于你的攻击范围，你可以令其不能打出【闪】响应；你使用【射击】的命中率至少为80%。",
 	["fudun"] = "覆盾",
@@ -18621,7 +19637,7 @@ sgs.LoadTranslationTable{
 	["~KYRIOS"] = "これが超兵の末路、つまらね結末だな…",
 	["designer:KYRIOS"] = "高达杀制作组",
 	["cv:KYRIOS"] = "阿路耶·哈帝姆/哈路耶",
-	["illustrator:KYRIOS"] = "wch5621628",
+	["illustrator:KYRIOS"] = "网络图片",
 	["chaobing"] = "超兵",
 	[":chaobing"] = "<b><font color='magenta'>转换技，</font></b>①当你使用或打出【闪】时，你可以摸一张牌，然后可以使用一张【杀】/【射击】。②当你使用【杀】/【射击】对目标角色造成伤害后，你可以失去1点体力或弃置一张装备牌，对其造成1点伤害；你与其他角色的距离-1。",
 	[":chaobing1"] = "<b><font color='magenta'>转换技，</font></b>①当你使用或打出【闪】时，你可以摸一张牌，然后可以使用一张【杀】/【射击】。<font color='#01A5AF'><s>②当你使用【杀】/【射击】对目标角色造成伤害后，你可以失去1点体力或弃置一张装备牌，对其造成1点伤害；你与其他角色的距离-1。</s></font>",
@@ -18650,7 +19666,7 @@ sgs.LoadTranslationTable{
 	["~VIRTUE"] = "まだ死ねるか…ロックオンのためにも!",
 	["designer:VIRTUE"] = "高达杀制作组",
 	["cv:VIRTUE"] = "迪尼亚·艾迪",
-	["illustrator:VIRTUE"] = "修",
+	["illustrator:VIRTUE"] = "网络图片", --"修",
 	["hongjue"] = "轰绝",
 	[":hongjue"] = "你可以将【杀】当贯穿【射击】使用，目标须打出两张【闪】抵消之；你可以将【闪】当【酒】使用，其增伤效果对【射击】有效。",
 	["liqiang"] = "力墙",
@@ -18677,7 +19693,7 @@ sgs.LoadTranslationTable{
 	["~NADLEEH"] = "なんという失態だ!",
 	["designer:NADLEEH"] = "高达杀制作组",
 	["cv:NADLEEH"] = "迪尼亚·艾迪",
-	["illustrator:NADLEEH"] = "wch5621628",
+	["illustrator:NADLEEH"] = "网络图片",
 	["shenpan"] = "审判",
 	[":shenpan"] = "当你受到伤害后，你可以摸一张牌，然后可以将一张基本牌当【乐不思蜀】使用，若此【乐不思蜀】的目标处于出牌阶段，结束其出牌阶段。",
 	["@shenpan"] = "你可以将一张基本牌当【乐不思蜀】使用",
@@ -18703,7 +19719,7 @@ sgs.LoadTranslationTable{
 	["~EXIA_R"] = "エクシアに乗っていながら…俺は…!",
 	["designer:EXIA_R"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:EXIA_R"] = "刹那·F·塞尔",
-	["illustrator:EXIA_R"] = "Sankies",
+	["illustrator:EXIA_R"] = "网络图片", --"Sankies",
 	["$liejian1"] = "エクシア、紛争地域を確認。武力介入に移行する",
 	["$liejian2"] = "貴様の歪み…俺が断つ!",
 	["$liejian3"] = "その歪みを…破壊する…!",
@@ -18716,9 +19732,10 @@ sgs.LoadTranslationTable{
 	["~REBORNS_CANNON"] = "この、人間風情が!",
 	["designer:REBORNS_CANNON"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:REBORNS_CANNON"] = "利邦兹·阿尔马克",
-	["illustrator:REBORNS_CANNON"] = "NOS7IM",
+	["illustrator:REBORNS_CANNON"] = "网络图片", --"NOS7IM",
 	["jidong"] = "机动",
-	[":jidong"] = "出牌阶段限一次，你可以弃置一张牌，将武将牌更换为<b>“再生加农”</b>或<b>“再生高达”</b>。",
+	-- [":jidong"] = "出牌阶段限一次，你可以弃置一张牌，将武将牌更换为<b>“再生加农”</b>或<b>“再生高达”</b>。",
+	[":jidong"] = "出牌阶段限一次，你可以弃置一张牌，将武将牌翻面以切换形态<b>“再生加农”</b>或<b>“再生高达”</b>；两面形态均视为正面。", -- FAQ：双将模式时，另一名武将的武将牌不会被翻至背面朝上。
 	["fengong"] = "奋攻",
 	[":fengong"] = "出牌阶段限一次，你可以弃置一张属性【杀】，令一至两名其他角色：打出一张【闪】，否则你对其造成1点伤害。",
 	["@fengong"] = "请打出一张【闪】，否则受到1点伤害",
@@ -18735,7 +19752,7 @@ sgs.LoadTranslationTable{
 	["~REBORNS_GUNDAM"] = "この、人間風情が!",
 	["designer:REBORNS_GUNDAM"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:REBORNS_GUNDAM"] = "利邦兹·阿尔马克",
-	["illustrator:REBORNS_GUNDAM"] = "NOS7IM",
+	["illustrator:REBORNS_GUNDAM"] = "网络图片", --"NOS7IM",
 	["zaisheng"] = "再生",
 	-- 旧版：[":zaisheng"] = "出牌阶段限一次，你可以弃置任意张牌，然后重复亮出牌堆顶的牌，若为基本牌，你获得之，直到你以此法获得X张牌（X为你以此法弃置的牌数）。",
 	[":zaisheng"] = "出牌阶段限一次，你可以弃置任意张牌，然后重复亮出牌堆顶的牌，若为基本牌，你获得之，直到你以此法获得X+1张牌（X为你以此法弃置的牌数）。",
@@ -18747,12 +19764,62 @@ sgs.LoadTranslationTable{
 	["$zaisheng3"] = "救世主なんだよ僕は",
 	["$reborns_transam"] = "トランザム!",
 	
+	["&00Q"] = "００Ｑ",
+	["#00Q"] = "醒觉的先驱者",
+	["~00Q"] = "わからない…本当にわからないんだ…、すまない…",
+	["designer:00Q"] = "高达杀制作组",
+	["cv:00Q"] = "刹那·F·塞尔",
+	["illustrator:00Q"] = "网络图片",
+	["liuren"] = "六刃",
+	[":liuren"] = "游戏开始时，你将牌堆顶的六张牌暗置于武将牌上，称为<b>“刃”</b>。<br>\z
+①出牌阶段限一次，你可以明置两张<b>“刃”</b>，视为使用一张【杀】。<br>\z
+②出牌阶段限一次，你可以明置六张<b>“刃”</b>并摸一张牌，然后你于此阶段获得<b>&lt;破坏巨剑&步枪&gt;</b>的效果：<br>\z
+“攻击范围+1；当你使用【杀】指定目标后，其须使用两张【闪】抵消；你使用的【射击】视为贯穿【射击】。”<br>\z
+③当你受到伤害时，你可以明置六张<b>“刃”</b>并弃置一张手牌，令此伤害-1。<br>\z
+④出牌阶段结束时，你可以弃置一张手牌并暗置所有<b>“刃”</b>。",
+	["ren"] = "刃",
+	["ren_show"] = "刃(明置)",
+	["liuren_buster"] = "破坏巨剑&步枪",
+	["liurencard"] = "六刃",
+	["@liuren_defense"] = "六刃：你想明置六张“刃”并弃置一张手牌，令此伤害-1吗?",
+	["@liuren_hide"] = "六刃：你想弃置一张手牌并暗置所有“刃”吗?",
+	["00q_transam"] = "TRANS-AM",
+	[":00q_transam"] = "<img src=\"image/mark/@00q_transam.png\"><b><font color='red'>限定技，</font></b>出牌阶段，你可以摸三张牌，此阶段<b>&lt;破坏巨剑&步枪&gt;</b>追加效果：“攻击范围无限；你可以额外使用两张【杀】”，你于下个回合不可使用【杀】。",
+	["@00q_transam"] = "TRANS-AM",
+	["liangzi"] = "量子",
+	[":liangzi"] = "<img src=\"image/mark/@QuantumBurst.png\"><b><font color='green'>觉醒技，</font></b>准备阶段开始时，若你的体力为1，你回复1点体力，弃置区域里的所有牌，重置武将牌，获得所有<b>“刃”</b>，将武将牌更换为<b><font color='green'>“量子爆发 - 00Q”</font></b>。",
+	["@QuantumBurst"] = "量子爆发",
+	["$liuren1"] = "GNソードビット!",
+	["$liuren2"] = "斬り裂く!",
+	["$liuren3"] = "ここは守りに徹する!",
+	["$liuren4"] = "なんとしても!",
+	["$liuren5"] = "戦う!生きるために!",
+	["$liuren6"] = "このまま表面を切り裂く!",
+	["$liangzi1"] = "クアンタムバースト!",
+	["$liangzi2"] = "これが、ラストミッション!",
+	["$liangzi3"] = "人類の存亡をかけた、対話の始まり!",
+	["$liangzi4"] = "対話の始まり!",
+	["$00q_transam"] = "トランザム!",
+	
+	["00QB"] = "00Q(量子爆发)",
+	["&00QB"] = "量子爆发",
+	["#00QB"] = "量子爆发",
+	["~00QB"] = "うっ、ぐ…うわああぁぁぁあああぁっ!! エ、ELSの意識が…!",
+	["designer:00QB"] = "高达杀制作组",
+	["cv:00QB"] = "刹那·F·塞尔",
+	["illustrator:00QB"] = "网络图片",
+	["duihua"] = "对话",
+	[":duihua"] = "出牌阶段限一次，你可以令一名其他角色观看你的手牌（至少一张），然后其手牌对你可见，直到你的下回合开始前。",
+	["$duihua1"] = "答えてくれ! お前たちの目的は!",
+	["$duihua2"] = "俺は、戦うために来たわけでは…!",
+	["$duihua3"] = "行こう。彼らの母星へ",
+	
 	["HARUTE"] = "哈鲁特",
 	["#HARUTE"] = "妖天使",
 	["~HARUTE"] = "あぁ!アレルヤァ!!マ…マリー!大丈夫か?",
 	["designer:HARUTE"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:HARUTE"] = "阿路耶·哈帝姆/哈路耶&索玛·皮里斯",
-	["illustrator:HARUTE"] = "Sankies",
+	["illustrator:HARUTE"] = "网络图片", --"Sankies",
 	["feijian"] = "飞剪",
 	[":feijian"] = "游戏开始时，你将牌堆顶的四张牌置于你的武将牌上，称为<b>“剪”</b>。你可以将一张与<b>“剪”</b>相同花色的牌当【杀】使用或打出，你以此法使用【杀】时可额外指定一名目标角色。",
 	["jian"] = "剪",
@@ -18779,10 +19846,10 @@ sgs.LoadTranslationTable{
 	["ELSQ"] = "ELS Q",
 	["&ELSQ"] = "ＥＬＳ　Ｑ",
 	["#ELSQ"] = "和平之桥",
-	["~ELSQ"] = "何故…分かり合えないん…俺達は",
+	["~ELSQ"] = "マリナ…お前は、お前の守るべき場所を…",
 	["designer:ELSQ"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:ELSQ"] = "刹那·F·塞尔",
-	["illustrator:ELSQ"] = "Sankies",
+	["illustrator:ELSQ"] = "网络图片", --"Sankies",
 	["ronghe"] = "融合",
 	[":ronghe"] = "出牌阶段限一次，你可以将武将牌翻面，指定一名体力比你多且有手牌的角色，其手牌对你可见，且你可以将其手牌使用或打出，直到你的下回合开始前。",
 	["&ronghe"] = "融合",
@@ -18798,10 +19865,10 @@ sgs.LoadTranslationTable{
 	["~00QFS"] = "何故…分かり合えないん…俺達は",
 	["designer:00QFS"] = "高达杀制作组",
 	["cv:00QFS"] = "刹那·F·塞尔",
-	["illustrator:00QFS"] = "Sankies",
+	["illustrator:00QFS"] = "网络图片", --"Sankies",
 	["quanren"] = "全刃",
 	[":quanren"] = "出牌阶段开始时，若你没有明置的手牌，你可以明置当前所有手牌。你可以将一张明置的手牌当【杀】使用或打出。",
-	["quanrenshow"] = "明置牌",
+	["quanrenshow"] = "全刃(明置)",
 	["quanrenpile"] = "选择明置的手牌",
 	["quanrenhand"] = "选择其他的手牌",
 	["yueqian"] = "跃迁",
@@ -18822,7 +19889,7 @@ sgs.LoadTranslationTable{
 	["~SBS"] = "",
 	["designer:SBS"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:SBS"] = "伊织·诚 & 澪司",
-	["illustrator:SBS"] = "wch5621628",
+	["illustrator:SBS"] = "网络图片",
 	["jieneng"] = "劫能",
 	-- 旧版：[":jieneng"] = "当你成为卡牌【杀】的目标后，你可以进行判定：若为<b><font color='red'>红色</font></b>，你将此【杀】置于武将牌上，称为<b>“能”</b>，且此【杀】对你无效。每有一张<b>“能”</b>，你的手牌上限-1。",
 	[":jieneng"] = "当你成为卡牌【射击】的目标后，你可以进行判定：若为<b><font color='red'>红色</font></b>，将此【射击】置于武将牌上，称为<b>“能”</b>，且此【射击】对你无效。结束阶段开始时，你进行判定，若为<b><font color='red'>红色</font></b>，将判定牌置入<b>“能”</b>。每有一张<b>“能”</b>，你的手牌上限-1。",
@@ -18844,7 +19911,7 @@ sgs.LoadTranslationTable{
 	["~DARK_MATTER"] = "",
 	["designer:DARK_MATTER"] = "wch5621628 & Sankies & NOS7IM",
 	["cv:DARK_MATTER"] = "结城·达也",
-	["illustrator:DARK_MATTER"] = "Sankies",
+	["illustrator:DARK_MATTER"] = "网络图片", --"Sankies",
 	["mingren"] = "名人",
 	[":mingren"] = "<b><font color='blue'>锁定技，</font></b>你防止【决斗】对你造成的伤害。",
 	["binghuo"] = "冰火",
@@ -18864,7 +19931,7 @@ sgs.LoadTranslationTable{
 	["~BUILD_BURNING"] = "",
 	["designer:BUILD_BURNING"] = "高达杀制作组",
 	["cv:BUILD_BURNING"] = "神木·世界",
-	["illustrator:BUILD_BURNING"] = "wch5621628",
+	["illustrator:BUILD_BURNING"] = "网络图片",
 	["ciyuanbawangliu"] = "次元霸王流",
 	[":ciyuanbawangliu"] = "出牌阶段开始时，若你的<b>“拳法”</b>少于五张，你亮出牌堆顶的三张牌，将其中的【杀】、【决斗】、【过河拆桥】、【顺手牵羊】和【火攻】依次置于武将牌上，称为<b>“拳法”</b>（至多五张）；当你使用这五种牌时，你可以<u>弃置</u>一张<b>“拳法”</b>，令使用效果视为此<b>“拳法”</b>。",
 	["@ciyuanbawangliu"] = "你可以发动“次元霸王流”，令使用效果视为“拳法”",
@@ -18882,7 +19949,7 @@ sgs.LoadTranslationTable{
 	["~TRY_BURNING"] = "",
 	["designer:TRY_BURNING"] = "高达杀制作组",
 	["cv:TRY_BURNING"] = "神木·世界",
-	["illustrator:TRY_BURNING"] = "wch5621628",
+	["illustrator:TRY_BURNING"] = "网络图片",
 	["hongbao"] = "轰爆",
 	[":hongbao"] = "<img src=\"image/mark/@hongbao.png\"><b><font color='red'>限定技，</font></b>出牌阶段，你可以减1点体力上限，弃置一张<b><font color='red'>红色</font></b>牌，摸两张牌，获得技能<b>“圣凤”</b>，若如此做，你的<b><font color='red'>红色</font></b><b>“拳法”</b>视为火【杀】。<br>\z
 <font color='grey'>&lt;圣凤：出牌阶段限一次，你可以将至多四张不同花色的<b>“拳法”</b>当【火攻】使用，若目标角色展示的花色与当中的<b>“拳法”</b>相同，你对其造成1点火焰伤害。&gt;</font>",
@@ -18892,6 +19959,192 @@ sgs.LoadTranslationTable{
 	[":shengfeng"] = "出牌阶段限一次，你可以将至多四张不同花色的<b>“拳法”</b>当【火攻】使用，若目标角色展示的花色与当中的<b>“拳法”</b>相同，你对其造成1点火焰伤害。",
 	["$hongbao"] = "（燃炎轰爆）",
 	["$shengfeng"] = "（凤凰鸣叫）",
+	
+	["CORE"] = "核心高达",
+	["#CORE"] = "宇宙潜行者",
+	["~CORE"] = "また…繰り返すのか…俺は…!",
+	["designer:CORE"] = "高达杀制作组",
+	["cv:CORE"] = "久我·悠人",
+	["illustrator:CORE"] = "网络图片",
+	["CORE_MERCUONE"] = "水星一型高达",
+	["#CORE_MERCUONE"] = "宇宙潜行者",
+	["~CORE_MERCUONE"] = "また…繰り返すのか…俺は…!",
+	["designer:CORE_MERCUONE"] = "高达杀制作组",
+	["cv:CORE_MERCUONE"] = "久我·悠人",
+	["illustrator:CORE_MERCUONE"] = "网络图片",
+	["CORE_VEETWO"] = "金星二型高达",
+	["#CORE_VEETWO"] = "宇宙潜行者",
+	["~CORE_VEETWO"] = "また…繰り返すのか…俺は…!",
+	["designer:CORE_VEETWO"] = "高达杀制作组",
+	["cv:CORE_VEETWO"] = "久我·悠人",
+	["illustrator:CORE_VEETWO"] = "网络图片",
+	["CORE_EARTHREE"] = "地球三型高达",
+	["#CORE_EARTHREE"] = "宇宙潜行者",
+	["~CORE_EARTHREE"] = "また…繰り返すのか…俺は…!",
+	["designer:CORE_EARTHREE"] = "高达杀制作组",
+	["cv:CORE_EARTHREE"] = "久我·悠人",
+	["illustrator:CORE_EARTHREE"] = "网络图片",
+	["CORE_MARSFOUR"] = "火星四型高达",
+	["#CORE_MARSFOUR"] = "宇宙潜行者",
+	["~CORE_MARSFOUR"] = "また…繰り返すのか…俺は…!",
+	["designer:CORE_MARSFOUR"] = "高达杀制作组",
+	["cv:CORE_MARSFOUR"] = "久我·悠人",
+	["illustrator:CORE_MARSFOUR"] = "网络图片",
+	["CORE_JUPITIVE"] = "木星五型高达",
+	["#CORE_JUPITIVE"] = "宇宙潜行者",
+	["~CORE_JUPITIVE"] = "また…繰り返すのか…俺は…!",
+	["designer:CORE_JUPITIVE"] = "高达杀制作组",
+	["cv:CORE_JUPITIVE"] = "久我·悠人",
+	["illustrator:CORE_JUPITIVE"] = "网络图片",
+	["CORE_SATURNIX"] = "土星六型高达",
+	["#CORE_SATURNIX"] = "宇宙潜行者",
+	["~CORE_SATURNIX"] = "また…繰り返すのか…俺は…!",
+	["designer:CORE_SATURNIX"] = "高达杀制作组",
+	["cv:CORE_SATURNIX"] = "久我·悠人",
+	["illustrator:CORE_SATURNIX"] = "网络图片",
+	["CORE_URAVEN"] = "天王七型高达",
+	["#CORE_URAVEN"] = "宇宙潜行者",
+	["~CORE_URAVEN"] = "また…繰り返すのか…俺は…!",
+	["designer:CORE_URAVEN"] = "高达杀制作组",
+	["cv:CORE_URAVEN"] = "久我·悠人",
+	["illustrator:CORE_URAVEN"] = "网络图片",
+	["CORE_NEPTEIGHT"] = "海王八型高达",
+	["#CORE_NEPTEIGHT"] = "宇宙潜行者",
+	["~CORE_NEPTEIGHT"] = "また…繰り返すのか…俺は…!",
+	["designer:CORE_NEPTEIGHT"] = "高达杀制作组",
+	["cv:CORE_NEPTEIGHT"] = "久我·悠人",
+	["illustrator:CORE_NEPTEIGHT"] = "网络图片",
+	["MERCUONE_ARMOR"] = "水星装甲",
+	["#MERCUONE_ARMOR"] = "宇宙潜行者",
+	["designer:MERCUONE_ARMOR"] = "高达杀制作组",
+	["cv:MERCUONE_ARMOR"] = "久我·悠人",
+	["illustrator:MERCUONE_ARMOR"] = "网络图片",
+	["VEETWO_ARMOR"] = "金星装甲",
+	["#VEETWO_ARMOR"] = "宇宙潜行者",
+	["designer:VEETWO_ARMOR"] = "高达杀制作组",
+	["cv:VEETWO_ARMOR"] = "久我·悠人",
+	["illustrator:VEETWO_ARMOR"] = "网络图片",
+	["EARTHREE_ARMOR"] = "地球装甲",
+	["#EARTHREE_ARMOR"] = "宇宙潜行者",
+	["designer:EARTHREE_ARMOR"] = "高达杀制作组",
+	["cv:EARTHREE_ARMOR"] = "久我·悠人",
+	["illustrator:EARTHREE_ARMOR"] = "网络图片",
+	["MARSFOUR_ARMOR"] = "火星装甲",
+	["#MARSFOUR_ARMOR"] = "宇宙潜行者",
+	["designer:MARSFOUR_ARMOR"] = "高达杀制作组",
+	["cv:MARSFOUR_ARMOR"] = "久我·悠人",
+	["illustrator:MARSFOUR_ARMOR"] = "网络图片",
+	["JUPITIVE_ARMOR"] = "木星装甲",
+	["#JUPITIVE_ARMOR"] = "宇宙潜行者",
+	["designer:JUPITIVE_ARMOR"] = "高达杀制作组",
+	["cv:JUPITIVE_ARMOR"] = "久我·悠人",
+	["illustrator:JUPITIVE_ARMOR"] = "网络图片",
+	["SATURNIX_ARMOR"] = "土星装甲",
+	["#SATURNIX_ARMOR"] = "宇宙潜行者",
+	["designer:SATURNIX_ARMOR"] = "高达杀制作组",
+	["cv:SATURNIX_ARMOR"] = "久我·悠人",
+	["illustrator:SATURNIX_ARMOR"] = "网络图片",
+	["URAVEN_ARMOR"] = "天王星装甲",
+	["#URAVEN_ARMOR"] = "宇宙潜行者",
+	["designer:URAVEN_ARMOR"] = "高达杀制作组",
+	["cv:URAVEN_ARMOR"] = "久我·悠人",
+	["illustrator:URAVEN_ARMOR"] = "网络图片",
+	["NEPTEIGHT_ARMOR"] = "海王星装甲",
+	["#NEPTEIGHT_ARMOR"] = "宇宙潜行者",
+	["designer:NEPTEIGHT_ARMOR"] = "高达杀制作组",
+	["cv:NEPTEIGHT_ARMOR"] = "久我·悠人",
+	["illustrator:NEPTEIGHT_ARMOR"] = "网络图片",
+	["MERCUONE_ARMOR_DISABLED"] = "水星装甲", -- 待制图（不可选）
+	["VEETWO_ARMOR_DISABLED"] = "金星装甲",
+	["EARTHREE_ARMOR_DISABLED"] = "地球装甲",
+	["MARSFOUR_ARMOR_DISABLED"] = "火星装甲",
+	["JUPITIVE_ARMOR_DISABLED"] = "木星装甲",
+	["SATURNIX_ARMOR_DISABLED"] = "土星装甲",
+	["URAVEN_ARMOR_DISABLED"] = "天王星装甲",
+	["NEPTEIGHT_ARMOR_DISABLED"] = "海王星装甲",
+	["zabing_core"] = "支援机",
+	[":zabing_core"] = "<行星系统>\n\z
+	第一回合起，出牌阶段限一次，你可以从八大行星装甲中召唤一台待机的装甲作为支援机出击，原出击的装甲待机。\n\z
+	（你的支援机无需计算耐久度，且有三种状态：待机>出击>合体）",
+	["gongzhuan"] = "攻转",
+	[":gongzhuan"] = "<b><font color='DodgerBlue'>①核心转换</font></b>：出牌阶段限一次，你可以与出击的支援机合体成对应的高达形态，原合体的装甲待机。\n\z
+	<b><font color='#E02424'>②限制转换</font></b>：每台行星装甲限一次，当你于回合外受到伤害后，若你处于合体状态且未有支援机出击，你可以弃置一张牌，强制召唤一台待机的装甲作为支援机出击。",
+	["#CORE_CHANGE"] = "%from 进行“<b><font color='DodgerBlue'>核心转换</font></b>”，合体为 %arg",
+	["#LIMITED_CHANGE"] = "%from 进行“<b><font color='#E02424'>限制转换</font></b>”，召唤了 %arg 作为支援机出击！",
+	["@gongzhuan"] = "<b><font color='#E02424'>限制转换</font></b>：你想弃置一张牌发动技能“攻转”强制召唤装甲吗？",
+	["core_dijia"] = "地甲",
+	[":core_dijia"] = "<b><font color='#00BFA5'>登场技，</font></b><b><font color='DodgerBlue'>①通常召唤时</font></b>：你可以立即将一张手牌当【射击】使用（不计入次数限制）；\n\z
+	<b><font color='#E02424'>②限制转换时</font></b>：你可以立即使用一张非转化的基本牌，此牌指定目标后，你摸一张牌。\n\z
+	<b><font color='blue'>锁定技，</font></b>若你的装备区没有+1坐骑，其他角色与你的距离+1。",
+	["core_dijiacard"] = "地甲",
+	["@core_dijia"] = "<b><font color='DodgerBlue'>通常召唤</font></b>：你想发动技能“地甲”立即将一张手牌当【射击】使用吗？",
+	["~core_dijia"] = "选择手牌→选择目标→确定",
+	["@core_dijia_2"] = "<b><font color='#E02424'>限制转换</font></b>：你想发动技能“地甲”立即使用一张基本牌吗？",
+	["core_diheng"] = "地衡",
+	[":core_diheng"] = "每名角色的回合內限两次，当你使用或打出一张基本牌结算后，你可以立即使用一张非转化的基本牌，此牌指定目标后，你摸一张牌。出牌阶段限一次，你可以弃置一张【挡】，若如此做，你本回合使用的下一张普通【射击】视为贯穿【射击】且造成的伤害+1。",
+	["core_dihengcard"] = "地衡",
+	["@core_diheng"] = "你想发动技能“地衡”立即使用一张基本牌吗？",
+	["#core_diheng_damage"] = "%from 发动了“%arg”，本回合使用的下一张普通【射击】视为贯穿【射击】且造成的伤害+1。",
+	
+	["$gongzhuan1"] = "コアチェンジ…ドッキング、ゴー!",
+	["$gongzhuan2"] = "コアチェンジ!",
+	["$gongzhuan3"] = "リミテッドチェンジ!",
+	["$gongzhuan4"] = "マーキュリーtoヴィーナス!",
+	["$gongzhuan5"] = "マーキュリーtoアース!",
+	["$gongzhuan6"] = "マーキュリーtoマーズ!",
+	["$gongzhuan7"] = "マーキュリーtoジュピター!",
+	["$gongzhuan8"] = "マーキュリーtoサターン!",
+	["$gongzhuan9"] = "マーキュリーtoウラヌス!",
+	["$gongzhuan10"] = "マーキュリーtoネプチューン!",
+	["$gongzhuan11"] = "ヴィーナスtoマーキュリー!",
+	["$gongzhuan12"] = "ヴィーナスtoアース!",
+	["$gongzhuan13"] = "ヴィーナスtoマーズ!",
+	["$gongzhuan14"] = "ヴィーナスtoジュピター!",
+	["$gongzhuan15"] = "ヴィーナスtoサターン!",
+	["$gongzhuan16"] = "ヴィーナスtoウラヌス!",
+	["$gongzhuan17"] = "ヴィーナスtoネプチューン!",
+	["$gongzhuan18"] = "アースtoマーキュリー!",
+	["$gongzhuan19"] = "アースtoヴィーナス!",
+	["$gongzhuan20"] = "アースtoマーズ!",
+	["$gongzhuan21"] = "アースtoジュピター!",
+	["$gongzhuan22"] = "アースtoサターン!",
+	["$gongzhuan23"] = "アースtoウラヌス!",
+	["$gongzhuan24"] = "アースtoネプチューン!",
+	["$gongzhuan25"] = "マーズtoマーキュリー!",
+	["$gongzhuan26"] = "マーズtoヴィーナス!",
+	["$gongzhuan27"] = "マーズtoアース!",
+	["$gongzhuan28"] = "マーズtoジュピター!",
+	["$gongzhuan29"] = "マーズtoサターン!",
+	["$gongzhuan30"] = "マーズtoウラヌス!",
+	["$gongzhuan31"] = "マーズtoネプチューン!",
+	["$gongzhuan32"] = "ジュピターtoマーキュリー!",
+	["$gongzhuan33"] = "ジュピターtoヴィーナス!",
+	["$gongzhuan34"] = "ジュピターtoアース!",
+	["$gongzhuan35"] = "ジュピターtoマーズ!",
+	["$gongzhuan36"] = "ジュピターtoサターン!",
+	["$gongzhuan37"] = "ジュピターtoウラヌス!",
+	["$gongzhuan38"] = "ジュピターtoネプチューン!",
+	["$gongzhuan39"] = "サターンtoマーキュリー!",
+	["$gongzhuan40"] = "サターンtoヴィーナス!",
+	["$gongzhuan41"] = "サターンtoアース!",
+	["$gongzhuan42"] = "サターンtoマーズ!",
+	["$gongzhuan43"] = "サターンtoジュピター!",
+	["$gongzhuan44"] = "サターンtoウラヌス!",
+	["$gongzhuan45"] = "サターンtoネプチューン!",
+	["$gongzhuan46"] = "ウラヌスtoマーキュリー!",
+	["$gongzhuan47"] = "ウラヌスtoヴィーナス!",
+	["$gongzhuan48"] = "ウラヌスtoアース!",
+	["$gongzhuan49"] = "ウラヌスtoマーズ!",
+	["$gongzhuan50"] = "ウラヌスtoジュピター!",
+	["$gongzhuan51"] = "ウラヌスtoサターン!",
+	["$gongzhuan52"] = "ウラヌスtoネプチューン!",
+	["$gongzhuan53"] = "ネプチューンtoマーキュリー!",
+	["$gongzhuan54"] = "ネプチューンtoヴィーナス!",
+	["$gongzhuan55"] = "ネプチューンtoアース!",
+	["$gongzhuan56"] = "ネプチューンtoマーズ!",
+	["$gongzhuan57"] = "ネプチューンtoジュピター!",
+	["$gongzhuan58"] = "ネプチューンtoサターン!",
+	["$gongzhuan59"] = "ネプチューンtoウラヌス!",
 	
 	["G_SELF"] = "G-SELF",
 	["G_SELF_SPACE"] = "G-SELF",
@@ -18920,7 +20173,7 @@ sgs.LoadTranslationTable{
 	["~G_SELF"] = "宇宙世紀の過ちを繰り返すきですか!?",
 	["designer:G_SELF"] = "高达杀制作组",
 	["cv:G_SELF"] = "贝尔利·谢纳姆",
-	["illustrator:G_SELF"] = "wch5621628",
+	["illustrator:G_SELF"] = "网络图片",
 	["huanse"] = "幻色",
 	[":huanse"] = "当你于出牌阶段使用第一张牌时，你根据牌的类型获得以下效果，直到你的下回合开始前。<br>\z
 <font color='#4f9cf8'>❶基本牌</font>：当你使用或打出【闪】时，你可以摸一张牌。<font color='#4f9cf8'>&lt;大气圈&gt;</font><br>\z
@@ -18960,7 +20213,7 @@ sgs.LoadTranslationTable{
 	["~G_SELF_PP"] = "G-セルフは…僕とアイーダさんの…",
 	["designer:G_SELF_PP"] = "高达杀制作组",
 	["cv:G_SELF_PP"] = "贝尔利·谢纳姆",
-	["illustrator:G_SELF_PP"] = "wch5621628",
+	["illustrator:G_SELF_PP"] = "网络图片",
 	["huancai"] = "幻彩",
 	[":huancai"] = "出牌阶段限一次，你可以将一张牌当【无中生有】使用，根据转化牌的类型获得以下效果，直到你的下回合开始前。<br>\z
 <font color='#4f9cf8'>❶基本牌</font>：当你使用或打出【闪】时，你可以摸一张牌。<font color='#4f9cf8'>&lt;大气圈&gt;</font><br>\z
@@ -18975,7 +20228,7 @@ sgs.LoadTranslationTable{
 	["~BARBATOS"] = "オルガ…アトラ…みんな…!",
 	["designer:BARBATOS"] = "高达杀制作组",
 	["cv:BARBATOS"] = "三日月·奥格斯",
-	["illustrator:BARBATOS"] = "wch5621628",
+	["illustrator:BARBATOS"] = "网络图片",
 	["eji"] = "厄祭",
 	[":eji"] = "<b><font color='blue'>锁定技，</font></b>摸牌阶段，你少摸一张牌；你的手牌上限+1。",
 	["tiexue"] = "铁血",
@@ -18991,12 +20244,12 @@ sgs.LoadTranslationTable{
 	["$tiexue2"] = "一機に切り込む!",
 	["$tiexue3"] = "終わりだ!",
 	
-	["LUPUS"] = "巴巴托斯 天狼",
+	["LUPUS"] = "巴巴托斯天狼",
 	["#LUPUS"] = "铁华团的恶魔",
 	["~LUPUS"] = "鉄華団お…俺達の家族お…",
 	["designer:LUPUS"] = "高达杀制作组",
 	["cv:LUPUS"] = "三日月·奥格斯",
-	["illustrator:LUPUS"] = "wch5621628",
+	["illustrator:LUPUS"] = "网络图片",
 	["zaie"] = "灾厄",
 	[":zaie"] = "<b><font color='blue'>锁定技，</font></b>摸牌阶段，你多摸一张牌；你的手牌上限-1。",
 	["tianlang"] = "天狼",
@@ -19009,13 +20262,13 @@ sgs.LoadTranslationTable{
 	["$tianlang2"] = "俺はオルガに言われたんだ、あんたを殺っちまえってね",
 	["$tianlang3"] = "オルガと鉄華団は、俺が守る…!",
 	
-	["REX"] = "巴巴托斯 帝王",
+	["REX"] = "巴巴托斯帝王",
 	["#REX"] = "狼中之王",
 	["#REX_bug"] = "%from 打出了<b><font color='red'>致命一击</font></b>",
 	["~REX"] = "俺たちの、本当の居場所…",
 	["designer:REX"] = "高达杀制作组",
 	["cv:REX"] = "三日月·奥格斯",
-	["illustrator:REX"] = "wch5621628",
+	["illustrator:REX"] = "网络图片",
 	["diwang"] = "帝王",
 	[":diwang"] = "摸牌阶段，你可以令摸牌数为体力值小于你的角色数，若此数不大于2，你于本回合使用的【杀】不可被【闪】响应且额外使用次数+X；当你使用【杀】或【决斗】对手牌数小于你的目标角色造成伤害时，你可以令伤害+1且具雷电伤害。（X为你已损失的体力值）<br>\z
 <font color='white'>用【杀】或【决斗】令他人濒死时，其5%机率即死，狂袭+5%</font>",
@@ -19036,7 +20289,7 @@ sgs.LoadTranslationTable{
 	["~BAEL"] = "ガエリオ…お前は…俺に……",
 	["designer:BAEL"] = "高达杀制作组",
 	["cv:BAEL"] = "麦基利斯·法里德",
-	["illustrator:BAEL"] = "wch5621628",
+	["illustrator:BAEL"] = "网络图片",
 	["liangjian"] = "亮剑",
 	[":liangjian"] = "当你使用【杀】或【决斗】时，你可以展示一张【杀】/【闪】，若如此做，目标角色再次成为目标。若所有其他角色均在你攻击范围内，你可以将一张点数为A、7或K的手牌当【杀】/反击【挡】使用或打出。",
 	["@@liangjian"] = "你可以展示一张【杀】/【闪】发动“亮剑”",
@@ -19059,7 +20312,7 @@ sgs.LoadTranslationTable{
 	--["~SP_DRAGON"] = "",
 	["designer:SP_DRAGON"] = "高达杀制作组×脑洞包",
 	["cv:SP_DRAGON"] = "脑洞包群星",
-	["illustrator:SP_DRAGON"] = "wch5621628",
+	["illustrator:SP_DRAGON"] = "网络图片",
 	["yingxin"] = "迎新",
 	[":yingxin"] = "出牌阶段限一次，你可以弃置任意数量的<b>黑色</b>牌，然后摸等量的牌。",
 	["redpacket"] = "红包",
@@ -19090,7 +20343,7 @@ sgs.LoadTranslationTable{
 	["~SP_ZAKU"] = "巴尼！！！！！",
 	["designer:SP_ZAKU"] = "高达杀制作组",
 	["cv:SP_ZAKU"] = "巴纳德·维兹曼",
-	["illustrator:SP_ZAKU"] = "wch5621628",
+	["illustrator:SP_ZAKU"] = "网络图片",
 	["songli"] = "送礼",
 	[":songli"] = "出牌阶段，你可以将至少一张手牌任意赠送给其他角色，作为<font color='red'>圣诞</font><font color='green'>礼物</font>。",
 	["zhufu"] = "祝福",
@@ -19106,7 +20359,7 @@ sgs.LoadTranslationTable{
 	["~VVVI"] = "",
 	["designer:VVVI"] = "高达杀制作组",
 	["cv:VVVI"] = "时缟·晴人",
-	["illustrator:VVVI"] = "修",
+	["illustrator:VVVI"] = "网络图片", --"修",
 	["#VVV"] = "舍弃人类之身",
 	["#VVV:MSG"] = "<center>是否舍弃人类之身?<br>ニンゲンヤメマスカ?<br><font color='#16b1c7'>Do you resign as a human being?</font></center>",
 	["#VVV_mode"] = "%from 进入 %arg",
@@ -19130,7 +20383,7 @@ sgs.LoadTranslationTable{
 	["~VILLKISS"] = "",
 	["designer:VILLKISS"] = "高达杀制作组",
 	["cv:VILLKISS"] = "安琪",
-	["illustrator:VILLKISS"] = "wch5621628",
+	["illustrator:VILLKISS"] = "网络图片",
 	["guangmang"] = "光芒",
 	[":guangmang"] = "准备阶段开始时，你摸一张牌并展示之，根据此牌类型获得以下效果，直到你的下回合开始前。<br>\z
 <font color='#c63b4f'>❶</font><b><font color='red'>红色</font></b>基本牌：攻击范围+1；你可以将<b><font color='red'>红色</font></b>手牌当【闪】使用或打出。<font color='#c63b4f'>&lt;米迦勒模式&gt;</font><br>\z
@@ -19158,11 +20411,11 @@ sgs.LoadTranslationTable{
 	["~ENRYUGO"] = "",
 	["designer:ENRYUGO"] = "高达杀制作组",
 	["cv:ENRYUGO"] = "萨拉曼蒂妮",
-	["illustrator:ENRYUGO"] = "wch5621628",
+	["illustrator:ENRYUGO"] = "网络图片",
 	["huiyun"] = "辉晕",
-	[":huiyun"] = "<b><font color='magenta'>转换技，</font></b>①你可以将【杀】/【闪】当【闪】/【杀】使用或打出。②当你于出牌阶段内使用【杀】时，你可以弃置一张牌，令此【杀】不计入次数限制，若此【杀】为红色，你摸一张牌。",
-	[":huiyun1"] = "<b><font color='magenta'>转换技，</font></b>①你可以将【杀】/【闪】当【闪】/【杀】使用或打出。<font color='#01A5AF'><s>②当你于出牌阶段内使用【杀】时，你可以弃置一张牌，令此【杀】不计入次数限制，若此【杀】为红色，你摸一张牌。</s></font>",
-	[":huiyun2"] = "<b><font color='magenta'>转换技，</font></b><font color='#01A5AF'><s>①你可以将【杀】/【闪】当【闪】/【杀】使用或打出。</s></font>②当你于出牌阶段内使用【杀】时，你可以弃置一张牌，令此【杀】不计入次数限制，若此【杀】为红色，你摸一张牌。",
+	[":huiyun"] = "<b><font color='magenta'>转换技，</font></b>①你可以将【杀】/【闪】当【闪】/【杀】使用或打出。②当你于出牌阶段内使用【杀】时，你可以弃置一张牌，令此【杀】不计入次数限制，若此【杀】为<b><font color='red'>红色</font></b>，你摸一张牌。",
+	[":huiyun1"] = "<b><font color='magenta'>转换技，</font></b>①你可以将【杀】/【闪】当【闪】/【杀】使用或打出。<font color='#01A5AF'><s>②当你于出牌阶段内使用【杀】时，你可以弃置一张牌，令此【杀】不计入次数限制，若此【杀】为<b><font color='red'>红色</font></b>，你摸一张牌。</s></font>",
+	[":huiyun2"] = "<b><font color='magenta'>转换技，</font></b><font color='#01A5AF'><s>①你可以将【杀】/【闪】当【闪】/【杀】使用或打出。</s></font>②当你于出牌阶段内使用【杀】时，你可以弃置一张牌，令此【杀】不计入次数限制，若此【杀】为<b><font color='red'>红色</font></b>，你摸一张牌。",
 	["@huiyun"] = "你可以弃置一张牌发动“辉晕”",
 	["fengge"] = "风歌",
 	[":fengge"] = "<img src=\"image/mark/@fengge.png\"><b><font color='orange'>联动技，</font><font color='green'>觉醒技，</font></b>当你使用【桃园结义】或宝物牌后/与<b>“光歌”</b>联动时，你摸一张牌，然后获得技能<b>“龙吼”</b>；联动效果<b><font color='orange'>“永远语”</font></b>：你回复1点体力。",
@@ -19177,63 +20430,63 @@ sgs.LoadTranslationTable{
 	
 	----------杂兵----------
 	["zabing"] = "支援机",
-	[":zabing"] = "出牌阶段，你可以召唤支援机（副将）。\n一局游戏第一次召唤需消耗一次使用权。\n一回合过后、造成或受到1点伤害后，支援机耐久度-1，若为0则待机。\n待机出牌阶段开始时回复1点耐久度，再出击需待耐久度回复至满。",
+	[":zabing"] = "第二回合起，出牌阶段限一次，你可以召唤支援机（副将）。\n一局游戏第一次召唤需消耗一次使用权。\n一回合过后、造成或受到1点伤害后，支援机耐久度-1，若为0则待机。\n待机出牌阶段开始时回复1点耐久度，再出击需待耐久度回复至满。",
 	["#zabing"] = "%from 召唤了 %arg 作为支援机出击！",
 	["ZAKU"] = "渣古ⅡF",
 	["&ZAKU"] = "渣古ⅡＦ",
 	["#ZAKU"] = "自护的先锋",
 	["designer:ZAKU"] = "高达杀制作组",--客服君
-	["illustrator:ZAKU"] = "官方",
+	["illustrator:ZAKU"] = "网络图片",
 	["dangqiang"] = "挡枪",
 	[":dangqiang"] = "当你受到伤害时，你可以防止之并失去所有耐久度。",
 	["GM"] = "吉姆",
 	["#GM"] = "联邦的先锋",
 	["designer:GM"] = "高达杀制作组",--z76
-	["illustrator:GM"] = "官方",
+	["illustrator:GM"] = "网络图片",
 	["liangchan"] = "量产",
 	[":liangchan"] = "你使用【杀】时可额外指定一个目标。",
 	["JEGAN"] = "积根",
 	["#JEGAN"] = "联邦之杰",
 	["designer:JEGAN"] = "高达杀制作组",--水饺
-	["illustrator:JEGAN"] = "官方",
+	["illustrator:JEGAN"] = "网络图片",
 	["lianxie"] = "连携",
 	[":lianxie"] = "出牌阶段限一次，你可以将一张锦囊牌当【战术连携】使用。",
 	["BUCUE"] = "巴库",
 	["#BUCUE"] = "沙漠猛犬",
 	["designer:BUCUE"] = "高达杀制作组",--水饺
-	["illustrator:BUCUE"] = "官方",
+	["illustrator:BUCUE"] = "网络图片",
 	["dizhan"] = "地战",
 	[":dizhan"] = "出牌阶段结束时，若你没有手牌，你可以视为使用一张【南蛮入侵】。",
 	["M1_ASTRAY"] = "M1异端",
 	["&M1_ASTRAY"] = "Ｍ１异端",
 	["#M1_ASTRAY"] = "奥布主力",
 	["designer:M1_ASTRAY"] = "高达杀制作组",--水饺
-	["illustrator:M1_ASTRAY"] = "官方",
+	["illustrator:M1_ASTRAY"] = "网络图片",
 	["zhongli"] = "中立",
 	[":zhongli"] = "结束阶段开始时，若你于本回合没有造成过伤害，你可以摸一张牌。",
 	["FLAG"] = "旗帜式",
 	["#FLAG"] = "翱翔的战士",
 	["designer:FLAG"] = "高达杀制作组",--客服君
-	["illustrator:FLAG"] = "官方",
+	["illustrator:FLAG"] = "网络图片",
 	["kongxi"] = "空袭",
 	[":kongxi"] = "<b><font color='blue'>锁定技，</font></b>你的<b>黑色</b>【杀】无视目标角色的防具。",
 	["TIEREN"] = "铁人",
 	["#TIEREN"] = "疆土的守卫者",
 	["designer:TIEREN"] = "高达杀制作组",--tassel
-	["illustrator:TIEREN"] = "官方",
+	["illustrator:TIEREN"] = "网络图片",
 	["diyu"] = "抵御",
 	[":diyu"] = "<b><font color='blue'>锁定技，</font></b>当你失去体力后，你摸一张牌。 ",
 	["GENOACE"] = "杰诺亚斯",
 	["#GENOACE"] = "UE的对立者",
 	["designer:GENOACE"] = "高达杀制作组",--客服君
-	["illustrator:GENOACE"] = "官方",
+	["illustrator:GENOACE"] = "网络图片",
 	["huanji"] = "还击",
 	[":huanji"] = "当你受到其他角色造成的伤害后，你可以弃置一张<b><font color='red'>红色</font></b>牌并视为对其使用一张【杀】。",
 	["@@huanji"] = "你可以弃置一张红色牌发动“还击”",
 	["GAFRAN"] = "格夫兰",
 	["#GAFRAN"] = "未知的敌人",
 	["designer:GAFRAN"] = "高达杀制作组",--客服君
-	["illustrator:GAFRAN"] = "官方",
+	["illustrator:GAFRAN"] = "网络图片",
 	["fuxi"] = "伏袭",
 	[":fuxi"] = "出牌阶段，你可以弃置两张手牌并失去所有耐久度，秘密地令一名其他角色下个回合开始前失去1点体力。",
 	["#fuxi"] = "%from 发动了“%arg”，到底谁会受到%arg呢……？",

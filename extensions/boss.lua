@@ -736,7 +736,7 @@ sgs.LoadTranslationTable{
 	["~SHAMBLO"] = "",
 	["designer:SHAMBLO"] = "高达杀制作组",
 	["cv:SHAMBLO"] = "罗妮·贾维",
-	["illustrator:SHAMBLO"] = "wch5621628",
+	["illustrator:SHAMBLO"] = "网络图片",
 	["boss_juao"] = "巨螯",
 	[":boss_juao"] = "当你使用武器牌后，你可以对所有距离1的角色各造成1点伤害。",
 	["boss_fuchou"] = "复仇",

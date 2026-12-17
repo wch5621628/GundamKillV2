@@ -5063,6 +5063,148 @@ sgs.ai_use_value["reborns_transam"] = sgs.ai_use_value.ExNihilo + 0.2
 sgs.ai_use_priority["reborns_transam"] = sgs.ai_use_priority.ExNihilo + 0.2
 sgs.dynamic_value.benefit["reborns_transam"] = true
 
+--00Q
+local liuren_skill = {}
+liuren_skill.name = "liuren"
+table.insert(sgs.ai_skills, liuren_skill)
+liuren_skill.getTurnUseCard = function(self, inclusive)
+	if not self.player:hasUsed("#liuren") and not self.player:getPile("ren"):isEmpty() and #self.enemies > 0 then
+		return sgs.Card_Parse("#liuren:.:")
+	end
+end
+
+sgs.ai_skill_use_func["#liuren"] = function(card, use, self)
+	local shootIsAvailable = function(self)
+		local shoot = self:getCard("Shoot", self.player) or self:getCard("SpreadShoot", self.player)
+		if shoot then
+			return shoot:isAvailable(self.player)
+		end
+		return false
+	end
+
+	self:sort(self.enemies, "defenseSlash")
+	local enemy = self.enemies[1]
+	local dummy_card = sgs.Sanguosha:cloneCard("slash")
+	dummy_card:setSkillName("liurencard")
+	if self.player:getPile("ren"):length() == 6 and (self:slashIsAvailable() or shootIsAvailable(self)) and (self.player:distanceTo(enemy) == self.player:getAttackRange() + 1 or (enemy:getArmor() and enemy:getArmor():isKindOf("EightDiagram")) or enemy:getHandcardNum() > 2 or self.player:getMark("@00q_transam") > 0) then
+		use.card = sgs.Card_Parse("#liuren:.:")
+	elseif (self.player:usedTimes("Slash") > sgs.Sanguosha:correctCardTarget(sgs.TargetModSkill_Residue, self.player, dummy_card) or self:getCardsNum("Slash") == 0) and not self.player:isCardLimited(dummy_card, sgs.Card_MethodUse) then
+		local id1, id2 = self.player:getPile("ren"):at(0), self.player:getPile("ren"):at(1)
+		local dummy_use = { isDummy = true , to = sgs.SPlayerList()}
+		self:useCardSlash(dummy_card, dummy_use)
+		if dummy_use.card and dummy_use.to and not dummy_use.to:isEmpty() then
+			use.card = sgs.Card_Parse("#liuren:"..id1.."+"..id2..":")
+			if use.to then
+				for _, p in sgs.qlist(dummy_use.to) do
+					use.to:append(p)
+				end
+			end
+		end
+	end
+end
+
+sgs.ai_use_value["liuren"] = sgs.ai_use_value.Slash
+sgs.ai_use_priority["liuren"] = sgs.ai_use_priority.Slash + 1
+
+local ooq_transam_skill = {}
+ooq_transam_skill.name = "00q_transam"
+table.insert(sgs.ai_skills, ooq_transam_skill)
+ooq_transam_skill.getTurnUseCard = function(self, inclusive)
+	if self.player:getMark("@00q_transam") > 0 and willUse(self, "Slash") and self.player:hasFlag("liuren_buster") then
+		local n = self:getCardsNum("Slash")
+		self:sort(self.enemies, "hp")
+		local card = sgs.Sanguosha:cloneCard("slash", sgs.Card_NoSuit, 0)
+		if (n >= 2 and #self.enemies > 0 and not self.enemies[1]:isProhibited(self.enemies[1], card) and self:slashIsEffective(card, self.enemies[1], self.player) and not self.enemies[1]:hasSkill("mosu")) or self.player:getHp() == 1 then
+			return sgs.Card_Parse("#00q_transam:.:")
+		end
+	end
+end
+
+sgs.ai_skill_use_func["#00q_transam"] = function(card, use, self)
+	use.card = card
+end
+
+sgs.ai_use_value["00q_transam"] = sgs.ai_use_value.Analeptic
+sgs.ai_use_priority["00q_transam"] = sgs.ai_use_priority.Analeptic
+
+--00Q(量子爆发)
+local duihua_skill={}
+duihua_skill.name="duihua"
+table.insert(sgs.ai_skills,duihua_skill)
+duihua_skill.getTurnUseCard=function(self,inclusive)
+	if not self.player:hasUsed("#duihua") and not self.player:isKongcheng() then
+		if #self.enemies == 0 and #self.friends_noself == 0 then return false end
+		for _,p in sgs.qlist(self.room:getOtherPlayers(self.player)) do
+			if not p:isKongcheng() then
+				local card_str = ("#duihua:.:")
+				return sgs.Card_Parse(card_str)
+			end
+		end
+	end
+end
+
+sgs.ai_skill_use_func["#duihua"]=function(card, use, self)
+	use.card = card
+	if use.to then
+		local target = nil
+		self:sort(self.enemies, "handcard")
+		for i = #self.enemies, 1, -1 do
+			local enemy = self.enemies[i]
+			if not enemy:isKongcheng() then
+				target = enemy
+				break
+			end
+		end
+		if target == nil then
+			self:sort(self.friends_noself, "handcard")
+			for i = #self.friends_noself, 1, -1 do
+				local friend = self.friends_noself[i]
+				if not friend:isKongcheng() then
+					target = friend
+					break
+				end
+			end
+		end
+		if target ~= nil then
+			use.to:append(target)
+		end
+	end
+end
+
+sgs.ai_use_value["duihua"] = 10
+sgs.ai_use_priority["duihua"] = 10
+
+sgs.ai_skill_invoke.lijie = function(self, data)
+	local damage = data:toDamage()
+	if self.player:isWounded() then
+		if self:isFriend(damage.from) then
+			if self.room:getTag("Dongchaer"):toString() == self.player:objectName()
+				and self.room:getTag("Dongchaee"):toString() == damage.from:objectName() then
+				for _,card in sgs.qlist(damage.from:getHandcards()) do
+					if card:getSuit() == sgs.Card_Heart then
+						return true
+					end
+				end
+			end
+		else
+			return not (self.player:getHp() > 1 and damage.from:getHp() == 1)
+		end
+	end
+	return false
+end
+
+sgs.ai_skill_cardchosen["lijie"] = function(self, who, flags)
+	if self.room:getTag("Dongchaer"):toString() == self.player:objectName()
+		and self.room:getTag("Dongchaee"):toString() == who:objectName() then
+		for _,card in sgs.qlist(who:getHandcards()) do
+			if card:getSuit() == sgs.Card_Heart then
+				return card
+			end
+		end
+	end
+	return nil
+end
+
 --哈鲁特
 sgs.ai_view_as.feijian = function(card, player, card_place)
 	if player:getPile("jian"):isEmpty() or player:isNude() then return false end
@@ -5262,37 +5404,6 @@ end
 
 sgs.ai_use_value["ronghe"] = 10
 sgs.ai_use_priority["ronghe"] = 10
-
-sgs.ai_skill_invoke.lijie = function(self, data)
-	local damage = data:toDamage()
-	if self.player:isWounded() then
-		if self:isFriend(damage.from) then
-			if self.room:getTag("Dongchaer"):toString() == self.player:objectName()
-				and self.room:getTag("Dongchaee"):toString() == damage.from:objectName() then
-				for _,card in sgs.qlist(damage.from:getHandcards()) do
-					if card:getSuit() == sgs.Card_Heart then
-						return true
-					end
-				end
-			end
-		else
-			return not (self.player:getHp() > 1 and damage.from:getHp() == 1)
-		end
-	end
-	return false
-end
-
-sgs.ai_skill_cardchosen["lijie"] = function(self, who, flags)
-	if self.room:getTag("Dongchaer"):toString() == self.player:objectName()
-		and self.room:getTag("Dongchaee"):toString() == who:objectName() then
-		for _,card in sgs.qlist(who:getHandcards()) do
-			if card:getSuit() == sgs.Card_Heart then
-				return card
-			end
-		end
-	end
-	return nil
-end
 
 --00QFS
 sgs.ai_skill_invoke.quanren = function(self, data)
@@ -5640,7 +5751,7 @@ function sgs.ai_cardneed.tiexue(to, card, self)
 	return sgs.ai_cardneed.nosluoyi(to, card, self)
 end
 
---巴巴托斯 天狼
+--巴巴托斯天狼
 sgs.ai_skill_invoke.tianlang = function(self, data)
 	return sgs.ai_skill_invoke.kunfen(self, data)
 end
@@ -5650,7 +5761,7 @@ sgs.tianlang_suit_value = {
 	club = 3.9
 }
 
---巴巴托斯 帝王
+--巴巴托斯帝王
 sgs.ai_skill_invoke.diwang = function(self, data)
 	local x = data:toString()
 	if x and x:startsWith("draw") then

@@ -575,7 +575,7 @@ QComboBox:editable:focus, QComboBox:editable:on {
 }
 
 QComboBox::drop-down {
-    background: rgb(236, 240, 255); /* GundamKillV2 */
+    background: rgb(130, 193, 255); /* GundamKillV2 */
     border-top-right-radius: 3px;
     border-bottom-right-radius: 3px;
     min-width: 30px;
