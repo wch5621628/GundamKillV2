@@ -410,7 +410,7 @@ Guard_skill = sgs.CreateTriggerSkill{
 			local prompt = "@Guard:" .. damage.card:objectName() .. (damage.from and ":" .. damage.from:objectName() or "")
 			local guard = room:askForCard(player, "Guard,CounterGuard", prompt, data, sgs.Card_MethodUse, damage.from)
 			
-			if guard then				
+			if guard then
 				math.random()
 				if (damage.card:objectName():endsWith("shoot") or math.random(1, 100) <= 70) then
 					local log = sgs.LogMessage()
@@ -431,6 +431,15 @@ Guard_skill = sgs.CreateTriggerSkill{
 							end
 						end
 						
+						-- 结算后才自行触发CardFinished
+						local use = sgs.CardUseStruct(guard, player, damage.from)
+						local nullified_list = use.nullified_list
+						table.insert(nullified_list, "Guard_cardfinished_overrider")
+						use.nullified_list = nullified_list
+						local data2 = sgs.QVariant()
+						data2:setValue(use)
+						room:getThread():trigger(sgs.CardFinished, room, player, data2)
+						
 						return true
 					end
 					data:setValue(damage)
@@ -441,7 +450,34 @@ Guard_skill = sgs.CreateTriggerSkill{
 					log.card_str = guard:toString()
 					room:sendLog(log)
 				end
+				
+				-- 结算后才自行触发CardFinished
+				local use = sgs.CardUseStruct(guard, player, damage.from)
+				local nullified_list = use.nullified_list
+				table.insert(nullified_list, "Guard_cardfinished_overrider")
+				use.nullified_list = nullified_list
+				local data2 = sgs.QVariant()
+				data2:setValue(use)
+				room:getThread():trigger(sgs.CardFinished, room, player, data2)
 			end
+		end
+	end
+}
+
+-- 终止原本因askForCard而触发的CardFinished
+Guard_cardfinished_overrider = sgs.CreateTriggerSkill{
+	name = "Guard_cardfinished_overrider",
+	events = {sgs.CardFinished},
+	global = true,
+	priority = 3,
+	can_trigger = function(self, target)
+		return true
+	end,
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		local use = data:toCardUse()
+		if use.card and use.card:getClassName():endsWith("Guard") and not table.contains(use.nullified_list, "Guard_cardfinished_overrider") then
+			return true
 		end
 	end
 }
@@ -601,6 +637,7 @@ laplace_box:clone():setParent(extension)
 local skills = sgs.SkillList()
 if not sgs.Sanguosha:getSkill("shoot_skill") then skills:append(shoot_skill) end
 if not sgs.Sanguosha:getSkill("Guard_skill") then skills:append(Guard_skill) end
+if not sgs.Sanguosha:getSkill("Guard_cardfinished_overrider") then skills:append(Guard_cardfinished_overrider) end
 if not sgs.Sanguosha:getSkill("laplace_box_skill") then skills:append(laplace_box_skill) end
 if not sgs.Sanguosha:getSkill("laplace_box_card") then skills:append(laplace_box_card) end
 sgs.Sanguosha:addSkills(skills)

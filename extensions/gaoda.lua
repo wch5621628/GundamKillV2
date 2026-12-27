@@ -1,6 +1,7 @@
 module("extensions.gaoda", package.seeall)
 extension=sgs.Package("gaoda")
 --extension = sgs.Package("gaoda", sgs.Package_GeneralPack)
+require("extensions.qsgsplugin") --外部插件
 
 --高达杀胆创功能（true:开启, false:关闭）
 animation = true --萌妹纸动画
@@ -16,6 +17,28 @@ g_skin = true --皮肤系统
 lucky_card = true --扭蛋、彩蛋模式（游戏开始时随机选定一张游戏牌，当玩家使用同名同花色同点数的牌时，获得一枚G币并播放妖梦gif）、每日奖励
 zy_system = false --昼夜系统（60%常|20%昼：判定牌♣视为♦|20%夜：判定牌♥视为♠）
 zabing_system = true --支援机系统（详阅zabing.lua）
+
+-- 仅在程序首次启动时在武将一览隐藏源码自带武将（保留自定义包）
+if not sgs.Sanguosha:property("DoneLoading"):toBool() then
+	-- 自定义包白名单
+	local keep_packages = {
+		gaoda = true,
+		boss = true,
+		zabing = true
+	}
+	_G.__hidden_builtin_holders = _G.__hidden_builtin_holders or {}
+	for _, general in sgs.qlist(sgs.Sanguosha:getAllGenerals()) do
+		local pkg = general:getPackage()
+		if not keep_packages[pkg] then
+			local holder = _G.__hidden_builtin_holders[pkg]
+			if not holder then
+				holder = sgs.Package(pkg) -- 同名空壳 Package，不 addPackage，不挂在 Sanguosha 下
+				_G.__hidden_builtin_holders[pkg] = holder
+			end
+			general:setParent(holder)
+		end
+	end
+end
 
 function file_exists(name)
 	local f = io.open(name, "r")
@@ -505,7 +528,7 @@ gdsvoice = sgs.CreateTriggerSkill{
 		elseif event == sgs.EventPhaseStart then
 			if player:getPhase() == sgs.Player_Start then
 				room:setEmotion(player,"light")
-				if (player:getState() == "online" or player:getState() == "trust") and math.random(1,10) <= 7 and not player:hasFlag("skip_anime") then
+				if (player:getState() == "online" or player:getState() == "trust") and math.random(1,10) <= 3 and not player:hasFlag("skip_anime") then
 					GdsVoice(player, false)
 				end
 			end
@@ -513,7 +536,7 @@ gdsvoice = sgs.CreateTriggerSkill{
 				room:setEmotion(player,"dark")
 			end
 		elseif event == sgs.ChoiceMade then
-			if (player:getState() == "online" or player:getState() == "trust") and math.random(1,10) == 1 then
+			if (player:getState() == "online" or player:getState() == "trust") and math.random(1,30) == 1 then
 				GdsVoice(player, false)
 			end
 		end
@@ -521,9 +544,9 @@ gdsvoice = sgs.CreateTriggerSkill{
 }
 
 --【自动切换BGM】
-changeBGM = function(name)
+--[[changeBGM = function(name)
 	sgs.SetConfig("BackgroundMusic", "audio/system/"..name..".ogg")
-end
+end]]
 
 generalName2BGM = function(name)
 	math.random()
@@ -604,7 +627,7 @@ gdsbgm = sgs.CreateTriggerSkill{
 			else
 				name = generalName2BGM(room:getLord():getGeneralName())
 			end
-			changeBGM(name)
+			--[[changeBGM(name)
 			local ip = room:getOwner():getIp()
 			if ip ~= "" and string.find(ip, "127.0.0.1") then --联机状态时切换BGM无效
 				if name == "background" then name = "BGM0" end
@@ -612,7 +635,12 @@ gdsbgm = sgs.CreateTriggerSkill{
 				log.type = "#BGM"
 				log.arg = name
 				room:sendLog(log)
-			end
+			end]]
+			ChangeBGM(name, room) --联机状态时切换BGM有效
+			local log = sgs.LogMessage()
+			log.type = "#BGM"
+			log.arg = (name == "background") and "BGM0" or name
+			room:sendLog(log)
 		else
 			local room = player:getRoom()
 			local use = data:toCardUse()
@@ -680,25 +708,34 @@ if auto_backdrop then
 end
 
 --【开场对白】
-if opening then
+if opening and not sgs.Sanguosha:property("DoneLoading"):toBool() then
 	math.random()
 	local month = os.date("%m")
+	local navi_char = {"seshia", "meiling", "yuudachi", "kizuna_ai", "maxiu"}
 	-- 新年语音
 	if month == "01" or month == "02" then
-		sgs.Sanguosha:playAudioEffect("audio/system/ny"..math.random(5)..".ogg", false)
+		local x = math.random(5)
+		PlayEmotion(navi_char[x])
+		PlayAudio("audio/system/ny"..x..".ogg")
+		--sgs.Sanguosha:playAudioEffect("audio/system/ny"..x..".ogg", false)
 	-- 通常语音
 	else
 		-- 圣诞音乐
 		if month == "12" then
-			sgs.Sanguosha:playAudioEffect("audio/system/op_xmas.ogg", true)
+			PlayAudio("audio/system/op_xmas.ogg")
+			--sgs.Sanguosha:playAudioEffect("audio/system/op_xmas.ogg", true)
 		end
 		
 		local x = math.random(5+1)
 		if x <= 5 then
-			sgs.Sanguosha:playAudioEffect("audio/system/op"..x..".ogg", false)
+			PlayEmotion(navi_char[x])
+			PlayAudio("audio/system/op"..x..".ogg")
+			--sgs.Sanguosha:playAudioEffect("audio/system/op"..x..".ogg", false)
 		else
 			-- 奥尔加
-			sgs.Sanguosha:playAudioEffect("audio/skill/gdsvoice33.ogg", false)
+			PlayEmotion("orga")
+			PlayAudio("audio/skill/gdsvoice33.ogg")
+			--sgs.Sanguosha:playAudioEffect("audio/skill/gdsvoice33.ogg", false)
 		end
 	end
 end
@@ -817,6 +854,7 @@ gdsrecordcard = sgs.CreateSkillCard{
 	end
 }
 
+--[[
 gdsrecordvs = sgs.CreateZeroCardViewAsSkill{
 	name = "gdsrecord",
 	response_pattern = "@@gdsrecord!",
@@ -828,19 +866,36 @@ gdsrecordvs = sgs.CreateZeroCardViewAsSkill{
 		return gdsrecordcard:clone()
 	end
 }
+]]
+
+gdsrecordvs = sgs.CreateZeroCardViewAsSkill{
+	name = "gdsrecord",
+	view_as = function(self)
+		return nil
+	end,
+	enabled_at_play = function(self, player)
+		return false
+	end,
+	enabled_at_response = function(self, player, pattern)
+		if sgs.Self and pattern == "@@gdsrecord" then
+			local rt = sgs.Self:property("gdsrecord_type"):toString()
+			if rt ~= "" then
+				sgs.Self:setProperty("gdsrecord_type", sgs.QVariant(""))
+				saveRecord(sgs.Self, tonumber(rt))
+			end
+		end
+		return false
+	end
+}
 
 gdsrecord = sgs.CreateTriggerSkill{
---[[Rule: 1. single mode +1 gameplay when game STARTED & +1 win (if win) when game FINISHED;
-		2. online mode +1 gameplay & +1 win (if win) simultaneously when game FINISHED;
-		3. single mode escape CAN +1 gameplay, online mode escape CANNOT +1 gameplay;
-		4. +1 win (if win) when game FINISHED (no escape);
-		5. online mode trust when game FINISHED CANNOT +1 neither gameplay nor win
+--[[Rule: 1. single/online mode +1 gameplay when game STARTED & +1 win (if win) when game FINISHED;
+		2. single/online mode escape CAN +1 gameplay;
+		3. +1 win (if win) when game FINISHED (no escape);
 		
-	规则：1. 单机模式在游戏开始时+1游玩次数 & 在游戏结束时+1胜利次数（如果胜利）；
-		2. 联机模式在游戏结束时同时+1游玩次数 & +1胜利次数（如果胜利）；
-		3. 单机模式逃跑可以+1游玩次数，联机模式逃跑则不能+1游玩次数；
-		4. 游戏结束时依然存在的玩家（没有逃跑）才会+1胜利次数（如果胜利）；
-		5. 联机模式在游戏结束时托管的玩家不会记录游玩次数和胜利次数
+	规则：1. 单机/联机模式在游戏开始时+1游玩次数 & 在游戏结束时+1胜利次数（如果胜利）；
+		2. 单机/联机模式逃跑可以+1游玩次数；
+		3. 游戏结束时依然存在的玩家（没有逃跑）才会+1胜利次数（如果胜利）；
 ]]
 	name = "gdsrecord",
 	events = {sgs.DrawInitialCards, sgs.GameOverJudge},
@@ -848,11 +903,12 @@ gdsrecord = sgs.CreateTriggerSkill{
 	view_as_skill = gdsrecordvs,
 	priority = 0,
 	can_trigger = function(self, player)
-		return dlc == true
+		return dlc == true and player and player:getGameMode() ~= "_mini_1" -- 扭蛋模式不记录游玩次数
 	end,
 	on_trigger = function(self, event, player, data)
 		local room = player:getRoom()		
 		if event == sgs.DrawInitialCards then
+			--[=[
 			if player:getMark("@coin") > 0 then return false end
 			if player:objectName() == room:getOwner():objectName() then
 				local ip = room:getOwner():getIp()
@@ -860,11 +916,25 @@ gdsrecord = sgs.CreateTriggerSkill{
 					saveRecord(room:getOwner(), --[[t,]] 0)
 				end
 			end
+			]=]
+			local p = player
+			if p:getState() == "online" or p:getState() == "trust" then
+				local rt = 0
+				local was_trust = (p:getState() == "trust")
+				if was_trust then
+					room:setPlayerProperty(p, "state", sgs.QVariant("online"))
+				end
+				room:notifyProperty(p, p, "gdsrecord_type", tostring(rt))
+				room:askForUseCard(p, "@@gdsrecord", ".")
+				if was_trust then
+					room:setPlayerProperty(p, "state", sgs.QVariant("trust"))
+				end
+			end
 		else
 			if room:getMode() == "04_boss" and player:isLord()
-				and sgs.GetConfig("BossModeEndless", false) or room:getTag("BossModeLevel"):toInt() < sgs.GetConfig("BossLevel", 0) - 1 then
-					return false
-				end
+				and (sgs.GetConfig("BossModeEndless", false) or room:getTag("BossModeLevel"):toInt() < sgs.GetConfig("BossLevel", 0) - 1) then
+				return false
+			end
 			if room:getMode() == "02_1v1" then
 				local list = player:getTag("1v1Arrange"):toStringList()
 				local rule = sgs.GetConfig("1v1/Rule", "2013")
@@ -875,6 +945,7 @@ gdsrecord = sgs.CreateTriggerSkill{
 
 			local winner = getWinner(player) -- player is victim
 			if winner ~= "" then
+				--[=[
 				local owner = room:getOwner()
 				local ip = owner:getIp()
 				if ip ~= "" and string.find(ip, "127.0.0.1") then
@@ -893,6 +964,21 @@ gdsrecord = sgs.CreateTriggerSkill{
 							room:askForUseCard(p, "@@gdsrecord!", "@gdsrecord")
 							room:setPlayerFlag(p, "-gdata_saved")
 							room:setPlayerMark(p, "record_type", 0)
+						end
+					end
+				end
+				]=]
+				for _, p in sgs.qlist(room:getAllPlayers(true)) do
+					if (p:getState() == "online" or p:getState() == "trust") and (string.find(winner, p:getRole()) or string.find(winner, p:objectName())) then
+						local rt = 1
+						local was_trust = (p:getState() == "trust")
+						if was_trust then
+							room:setPlayerProperty(p, "state", sgs.QVariant("online"))
+						end
+						room:notifyProperty(p, p, "gdsrecord_type", tostring(rt))
+						room:askForUseCard(p, "@@gdsrecord", ".")
+						if was_trust then
+							room:setPlayerProperty(p, "state", sgs.QVariant("trust"))
 						end
 					end
 				end
@@ -1905,14 +1991,14 @@ if lucky_card then
 				end
 			else
 				if player:getGeneralName() == "itemshow" and player:getPhase() == sgs.Player_Play then
-					sgs.Sanguosha:playSystemAudioEffect("pop-up")
+					--[[sgs.Sanguosha:playSystemAudioEffect("pop-up")
 					room:doLightbox("image=image/system/emotion/capsule_finish/0.png", 1000)
 					sgs.Sanguosha:playSystemAudioEffect("pop-up")
 					room:doLightbox("image=image/system/emotion/capsule_finish/1.png", 1000)
 					sgs.Sanguosha:playSystemAudioEffect("pop-up")
 					room:doLightbox("image=image/system/emotion/capsule_finish/2.png", 1000)
-					os.exit(0)
-					--room:gameOver(".")
+					os.exit(0)]]
+					room:gameOver(".")
 				end
 			end
 		end
@@ -2043,13 +2129,13 @@ end
 --item_list：例如 "Coin:15+bird_pendant:1" 代表 玩家获得 15枚G币 和 1枚银鸟吊坠
 gainItems = function(player, item_list)
 	local room = player:getRoom()
-	
+	--[[
 	local standalone = false
 	local ip = room:getOwner():getIp()
 	if ip ~= "" and string.find(ip, "127.0.0.1") and player:objectName() == room:getOwner():objectName() then
 		standalone = true
 	end
-	
+	]]
 	local items = item_list:split("+")
 	for _, it in ipairs(items) do
 		local pair = it:split(":")
@@ -2084,13 +2170,13 @@ gainItems = function(player, item_list)
 			room:sendLog(log)
 		end
 		
-		--单机：无提示式存档
+		--[[单机：无提示式存档
 		if standalone then
 			saveItem("Item", item, n)
-		end
+		end]]
 	end
 	
-	--联机：提示式存档
+	--[[联机：提示式存档
 	if (not standalone) and (player:getState() == "online" or player:getState() == "trust") then
 		room:setPlayerProperty(player, "luckyrecord", sgs.QVariant(item_list))
 		if player:getState() == "trust" then
@@ -2099,6 +2185,19 @@ gainItems = function(player, item_list)
 		room:askForUseCard(player, "@@luckyrecord!", "@luckyrecord")
 		room:setPlayerFlag(player, "-g2data_saved")
 		room:setPlayerProperty(player, "luckyrecord", sgs.QVariant())
+	end
+	]]
+	-- 单机/联机：无提示式存档
+	if (player:getState() == "online" or player:getState() == "trust") then
+		local was_trust = (player:getState() == "trust")
+		if was_trust then
+			room:setPlayerProperty(player, "state", sgs.QVariant("online"))
+		end
+		room:notifyProperty(player, player, "luckyrecord", item_list)
+		room:askForUseCard(player, "@@luckyrecord", ".")
+		if was_trust then
+			room:setPlayerProperty(player, "state", sgs.QVariant("trust"))
+		end
 	end
 end
 
@@ -2111,6 +2210,7 @@ luckyrecordcard = sgs.CreateSkillCard{
 	end
 }
 
+--[[
 luckyrecordvs = sgs.CreateZeroCardViewAsSkill{
 	name = "luckyrecord",
 	response_pattern = "@@luckyrecord!",
@@ -2126,6 +2226,32 @@ luckyrecordvs = sgs.CreateZeroCardViewAsSkill{
 			end
 		end
 		return luckyrecordcard:clone()
+	end
+}
+]]
+
+luckyrecordvs = sgs.CreateZeroCardViewAsSkill{
+	name = "luckyrecord",
+	view_as = function(self)
+		return nil
+	end,
+	enabled_at_play = function(self, player)
+		return false
+	end,
+	enabled_at_response = function(self, player, pattern)
+		if sgs.Self and pattern == "@@luckyrecord" then
+			local data = sgs.Self:property("luckyrecord"):toString()
+			if data ~= "" then
+				sgs.Self:setProperty("luckyrecord", sgs.QVariant(""))
+				for _, it in ipairs(data:split("+")) do
+					local parts = it:split(":")
+					if #parts == 2 then
+						saveItem("Item", parts[1], tonumber(parts[2]))
+					end
+				end
+			end
+		end
+		return false
 	end
 }
 
@@ -2255,20 +2381,23 @@ end
 
 --【每日奖励】
 --60%：G币×1	40%：G币×5
-if lucky_card and sgs.Sanguosha:translate("gaoda") ~= "高达杀" then
+if lucky_card and not sgs.Sanguosha:property("DoneLoading"):toBool()--[[sgs.Sanguosha:translate("gaoda") ~= "高达杀"]] then
 	local DailyCoin = function()
 		math.random()
 		if os.date("%w") == "0" then
 			saveItem("Item", "Coin", 7)
-			sgs.Alert("【周日特别奖励】\n欢迎进入高达杀的世界\n恭喜你获得 7 枚G币！")
+			ToastLog("【周日特别奖励】\n欢迎进入高达杀的世界\n恭喜你获得 7 枚G币！")
+			--sgs.Alert("【周日特别奖励】\n欢迎进入高达杀的世界\n恭喜你获得 7 枚G币！")
 			--printCmdPrompt("【周日特别奖励】\n欢迎进入高达杀的世界\n恭喜你获得 7 枚G币！", ""--[["欢迎进入高达杀的世界"]], true)
 		elseif math.random(1, 100) <= 60 then
 			saveItem("Item", "Coin", 1)
-			sgs.Alert("【每日奖励】\n欢迎进入高达杀的世界\n恭喜你获得 1 枚G币！")
+			ToastLog("【每日奖励】\n欢迎进入高达杀的世界\n恭喜你获得 1 枚G币！")
+			--sgs.Alert("【每日奖励】\n欢迎进入高达杀的世界\n恭喜你获得 1 枚G币！")
 			--printCmdPrompt("【每日奖励】\n欢迎进入高达杀的世界\n恭喜你获得 1 枚G币！", ""--[["欢迎进入高达杀的世界"]], true)
 		else
 			saveItem("Item", "Coin", 5)
-			sgs.Alert("【每日奖励】\n欢迎进入高达杀的世界\n你今天的运气真好！\n恭喜你获得 5 枚G币！")
+			ToastLog("【每日奖励】\n欢迎进入高达杀的世界\n你今天的运气真好！\n恭喜你获得 5 枚G币！")
+			--sgs.Alert("【每日奖励】\n欢迎进入高达杀的世界\n你今天的运气真好！\n恭喜你获得 5 枚G币！")
 			--printCmdPrompt("【每日奖励】\n欢迎进入高达杀的世界\n你今天的运气真好！\n恭喜你获得 5 枚G币！", ""--[["欢迎进入高达杀的世界"]], true)
 		end
 	end
@@ -2286,7 +2415,8 @@ if lucky_card and sgs.Sanguosha:translate("gaoda") ~= "高达杀" then
 		if type(_date) ~= "number" or _date < 0 or _date > today then
 			t["Daily"][1] = today
 			writeData(t)
-			sgs.Alert("温馨提示：\n文明游戏，不要改存档哦～")
+			ToastLog("温馨提示：\n文明游戏，不要改存档哦～")
+			--sgs.Alert("温馨提示：\n文明游戏，不要改存档哦～")
 			--printCmdPrompt("温馨提示：\n文明游戏，不要改存档哦～")
 		elseif _date < today then
 			t["Daily"][1] = today
@@ -12807,6 +12937,18 @@ EXIA:addSkill(tianshizailin)
 
 DYNAMES = sgs.General(extension, "DYNAMES", "CB", 4, true, false)
 
+-- 是否为转化牌
+isViewAsCard = function(card)
+	if not card:isVirtualCard() or card:getSubcards():isEmpty() then
+		return false
+	elseif card:getSubcards():length() == 1 then
+		if sgs.Sanguosha:getCard(card:getEffectiveId()):objectName() == card:objectName() and card:getSkillName() == "" then
+			return false
+		end
+	end
+	return true
+end
+
 jvjivs = sgs.CreateOneCardViewAsSkill{
 	name = "jvji",
 	filter_pattern = "Slash",
@@ -12837,19 +12979,7 @@ jvji = sgs.CreateTriggerSkill{
 				if use.card:getSkillName() == self:objectName() and math.random(0, 1) == 0 then
 					room:broadcastSkillInvoke(self:objectName(), 6)
 				end
-				
-				-- 是否为转化牌
-				local isViewAsCard = function(card)
-					if not card:isVirtualCard() or card:getSubcards():isEmpty() then
-						return false
-					elseif card:getSubcards():length() == 1 then
-						if sgs.Sanguosha:getCard(card:getEffectiveId()):objectName() == card:objectName() and card:getSkillName() == "" then
-							return false
-						end
-					end
-					return true
-				end
-				
+								
 				local jink_list = sgs.QList2Table(player:getTag("Jink_" .. use.card:toString()):toIntList())
 				for i, p in sgs.qlist(use.to) do
 					if isViewAsCard(use.card) or player:getAttackRange() >= p:getHandcardNum() then
@@ -15571,6 +15701,9 @@ ciyuanbawangliu = sgs.CreateTriggerSkill{ --FAQ:使用次数算转化前的牌�
 					room:sendLog(log)
 					local acard = sgs.Sanguosha:cloneCard(name, use.card:getSuit(), use.card:getNumber())
 					acard:addSubcard(use.card)
+					if use.card:getSkillName() == "" then
+						acard:setSkillName(self:objectName())
+					end
 					
 					if use.card:isKindOf("Slash") and acard:isKindOf("Slash") then --Analeptic
 						if use.card:hasFlag("drank") then
@@ -15941,6 +16074,18 @@ gongzhuan = sgs.CreateTriggerSkill{
 	end
 }
 
+CORE:addSkill(gongzhuan)
+if not sgs.Sanguosha:getSkill("gongzhuan") then
+	CORE_MERCUONE:addSkill(gongzhuan)
+	CORE_VEETWO:addSkill(gongzhuan)
+	CORE_EARTHREE:addSkill(gongzhuan)
+	CORE_MARSFOUR:addSkill(gongzhuan)
+	CORE_JUPITIVE:addSkill(gongzhuan)
+	CORE_SATURNIX:addSkill(gongzhuan)
+	CORE_URAVEN:addSkill(gongzhuan)
+	CORE_NEPTEIGHT:addSkill(gongzhuan)
+end
+
 function availableBasicCard(player)
 	local use_list = {}
 	local camel_list = {"Slash", "Peach", "Analeptic", "Shoot", "PierceShoot", "SpreadShoot"}
@@ -15962,6 +16107,7 @@ core_dihengcard = sgs.CreateSkillCard{
 	target_fixed = true,
 	will_throw = true,
 	on_use = function(self, room, source, targets)
+		room:broadcastSkillInvoke(self:objectName(), 2)
 		room:setPlayerFlag(source, "core_diheng_damage")
 		local log = sgs.LogMessage()
 		log.from = source
@@ -16003,7 +16149,7 @@ core_diheng = sgs.CreateTriggerSkill{
 					card = nil
 				end
 			end
-			if card and card:isKindOf("BasicCard") then
+			if card and card:isKindOf("BasicCard") and not isViewAsCard(card) then
 				local use_list = availableBasicCard(player)
 				if #use_list > 0 then
 					room:setPlayerFlag(player, "core_diheng")
@@ -16021,6 +16167,7 @@ core_diheng = sgs.CreateTriggerSkill{
 				if room:getCurrent():hasFlag("core_diheng_count_1_"..player:objectName()) then
 					room:setPlayerFlag(room:getCurrent(), "core_diheng_count_2_"..player:objectName())
 				else
+					room:broadcastSkillInvoke(self:objectName(), 1)
 					room:setPlayerFlag(room:getCurrent(), "core_diheng_count_1_"..player:objectName())
 				end
 				
@@ -16036,6 +16183,9 @@ core_diheng = sgs.CreateTriggerSkill{
 			end
 		elseif event == sgs.PreCardUsed then
 			local use = data:toCardUse()
+			if use.card and use.card:isKindOf("SkillCard") and use.card:getSkillName() == self:objectName() then
+				return true
+			end
 			if use.card and use.card:isKindOf("BasicCard") and player:hasFlag("core_diheng") then
 				room:setPlayerFlag(player, "-core_diheng")
 				room:setCardFlag(use.card, "core_diheng")
@@ -16072,6 +16222,8 @@ core_diheng = sgs.CreateTriggerSkill{
 	end
 }
 
+CORE_EARTHREE:addSkill(core_diheng)
+
 core_dijiavs = sgs.CreateOneCardViewAsSkill{
 	name = "core_dijia",
 	response_pattern = "@@core_dijia",
@@ -16093,8 +16245,8 @@ core_dijia = sgs.CreateTriggerSkill{
 		if event == sgs.NonTrigger then
 			local signal = data:toString():split("+")
 			if signal[1] == "EARTHREE_ARMOR" then
-				-- voice: earth armor!
 				if signal[2] == "CORE_CHANGE" then
+					room:broadcastSkillInvoke(self:objectName())
 					room:askForUseCard(player, "@@core_dijia", "@core_dijia", -1, sgs.Card_MethodUse, false)
 				elseif signal[2] == "LIMITED_CHANGE" then
 					local use_list = availableBasicCard(player)
@@ -16141,23 +16293,186 @@ core_dijia_distance = sgs.CreateDistanceSkill{
 	end
 }
 
-CORE:addSkill(gongzhuan)
-if not sgs.Sanguosha:getSkill("gongzhuan") then
-	CORE_MERCUONE:addSkill(gongzhuan)
-	CORE_VEETWO:addSkill(gongzhuan)
-	CORE_EARTHREE:addSkill(gongzhuan)
-	CORE_MARSFOUR:addSkill(gongzhuan)
-	CORE_JUPITIVE:addSkill(gongzhuan)
-	CORE_SATURNIX:addSkill(gongzhuan)
-	CORE_URAVEN:addSkill(gongzhuan)
-	CORE_NEPTEIGHT:addSkill(gongzhuan)
-end
-
-CORE_EARTHREE:addSkill(core_diheng)
-
 EARTHREE_ARMOR:addSkill(core_dijia)
 EARTHREE_ARMOR:addSkill(core_dijia_distance)
 extension:insertRelatedSkills("core_dijia", "#core_dijia_distance")
+
+core_huochongvs = sgs.CreateViewAsSkill{
+	name = "core_huochong",
+	n = 2,
+	response_or_use = true,
+	view_filter = function(self, selected, to_select)
+		if to_select:isEquipped() or to_select:hasFlag("using") then
+			return false
+		end
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern() or ""
+		if string.find(pattern, "Guard") then
+			if #selected == 0 then
+				return to_select:isKindOf("Guard") or to_select:isBlack()
+			elseif #selected == 1 then
+				local first = selected[1]
+				if first:isKindOf("Guard") and first:isBlack() then
+					return to_select:isBlack() or to_select:isKindOf("Guard")
+				elseif first:isKindOf("Guard") then
+					return to_select:isBlack()
+				else
+					return to_select:isKindOf("Guard")
+				end
+			end
+			return false
+		end
+		return true
+	end,
+	view_as = function(self, cards)
+		if #cards ~= 2 then return nil end
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern() or ""
+		local acard
+		if string.find(pattern, "Guard") then
+			acard = sgs.Sanguosha:cloneCard("counter_guard", sgs.Card_SuitToBeDecided, 0)
+		else
+			acard = sgs.Sanguosha:cloneCard("fire_slash", sgs.Card_SuitToBeDecided, 0)
+		end
+		acard:addSubcard(cards[1])
+		acard:addSubcard(cards[2])
+		acard:setSkillName("core_huochongcard")
+		return acard
+	end,
+	enabled_at_play = function(self, player)
+		return sgs.Slash_IsAvailable(player)
+	end,
+	enabled_at_response = function(self, player, pattern)
+		if string.find(pattern, "Guard") then
+			return true
+		end
+		return pattern == "slash" and sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_RESPONSE_USE
+	end
+}
+
+core_huochong = sgs.CreateTriggerSkill{
+	name = "core_huochong",
+	events = {sgs.TargetSpecified, sgs.DamageCaused, sgs.CardUsed, sgs.CardResponded},
+	view_as_skill = core_huochongvs,
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		local getRedNum = function(card)
+			local red_num = 0
+			for _, id in sgs.qlist(card:getSubcards()) do
+				if sgs.Sanguosha:getCard(id):isRed() then
+					red_num = red_num + 1
+				end
+			end
+			return red_num
+		end
+		if event == sgs.TargetSpecified then
+			local use = data:toCardUse()
+			if use.card and use.card:isKindOf("FireSlash") and use.card:getSkillName() == "core_huochongcard" and getRedNum(use.card) == 1 then
+				for _, p in sgs.qlist(use.to) do
+					if player:canDiscard(p, "h") then
+						local card_id = room:askForCardChosen(player, p, "h", self:objectName(), false, sgs.Card_MethodDiscard)
+						room:throwCard(card_id, p, player)
+					end
+				end
+			end
+		elseif event == sgs.DamageCaused then
+			local damage = data:toDamage()
+			if damage.card and damage.card:isKindOf("FireSlash") and damage.card:getSkillName() == "core_huochongcard" and getRedNum(damage.card) == 2 then
+				if damage.chain or damage.transfer or (not damage.by_user) then return false end
+				damage.damage = damage.damage + 1
+				data:setValue(damage)
+			end
+		elseif event == sgs.CardUsed then
+			local use = data:toCardUse()
+			if use.card and use.card:getSkillName() == "core_huochongcard" and use.card:isKindOf("FireSlash") then
+				local x = getRedNum(use.card)
+				if x <= 1 then
+					room:broadcastSkillInvoke(self:objectName(), 1)
+				elseif x == 2 then
+					room:broadcastSkillInvoke(self:objectName(), 2)
+				end
+			end
+		elseif event == sgs.CardResponded then
+			local card = data:toCardResponse().m_card
+			if card and card:getSkillName() == "core_huochongcard" and card:isKindOf("CounterGuard") then
+				room:broadcastSkillInvoke(self:objectName(), 1)
+			end
+		end
+	end
+}
+
+CORE_MARSFOUR:addSkill(core_huochong)
+
+core_huojiavs = sgs.CreateOneCardViewAsSkill{
+	name = "core_huojia",
+	view_filter = function(self, card)
+		if card:isEquipped() then return false end
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+		if pattern == "@@core_huojia2" then
+			return card:isRed()
+		end
+		return true
+	end,
+	view_as = function(self, card)
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+		local card_name = (pattern == "@@core_huojia2") and "fire_slash" or "slash"
+		local acard = sgs.Sanguosha:cloneCard(card_name, card:getSuit(), card:getNumber())
+		if pattern == "@@core_huojia2" then
+			acard:setSkillName("core_huojiacard_2")
+		else
+			acard:setSkillName("core_huojiacard")
+		end
+		acard:addSubcard(card)
+		return acard
+	end,
+	enabled_at_play = function(self, player)
+		return false
+	end,
+	enabled_at_response = function(self, player, pattern)
+		return pattern == "@@core_huojia" or pattern == "@@core_huojia2"
+	end
+}
+
+core_huojia = sgs.CreateTriggerSkill{
+	name = "core_huojia",
+	events = {sgs.NonTrigger, sgs.TargetSpecified, sgs.PreCardUsed},
+	view_as_skill = core_huojiavs,
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		if event == sgs.NonTrigger then
+			local signal = data:toString():split("+")
+			if signal[1] == "MARSFOUR_ARMOR" then
+				if signal[2] == "CORE_CHANGE" then
+					room:broadcastSkillInvoke(self:objectName())
+					room:askForUseCard(player, "@@core_huojia", "@core_huojia", -1, sgs.Card_MethodUse, false)
+				elseif signal[2] == "LIMITED_CHANGE" then
+					room:askForUseCard(player, "@@core_huojia2", "@core_huojia_2", 2)
+				end
+			end
+		elseif event == sgs.TargetSpecified then
+			local use = data:toCardUse()
+			if use.card and use.card:isKindOf("FireSlash") and use.card:getSkillName() == "core_huojiacard_2" then
+				for _, p in sgs.qlist(use.to) do
+					if player:canDiscard(p, "h") then
+						local card_id = room:askForCardChosen(player, p, "h", self:objectName(), false, sgs.Card_MethodDiscard)
+						room:throwCard(card_id, p, player)
+					end
+				end
+			end
+		end
+	end
+}
+
+core_huojia_distance = sgs.CreateDistanceSkill{
+	name = "#core_huojia_distance",
+	correct_func = function(self, from, to)
+		if from and from:hasSkill("core_huojia") and from:getOffensiveHorse() == nil then
+			return -1
+		end
+	end
+}
+
+MARSFOUR_ARMOR:addSkill(core_huojia)
+MARSFOUR_ARMOR:addSkill(core_huojia_distance)
+extension:insertRelatedSkills("core_huojia", "#core_huojia_distance")
 
 G_SELF = sgs.General(extension, "G_SELF", "OTHERS", 4, true, false)
 G_SELF_SPACE = sgs.General(extension, "G_SELF_SPACE", "OTHERS", 4, true, true, true)
@@ -16709,12 +17024,13 @@ REX = sgs.General(extension, "REX", "TEKKADAN", 4, true, false)
 
 diwang = sgs.CreateTriggerSkill{
 	name = "diwang",
-	events = {sgs.TargetSpecified, sgs.DamageCaused, sgs.DrawNCards},
+	events = {sgs.TargetSpecified, sgs.DrawNCards, sgs.DamageCaused},
 	on_trigger = function(self, event, player, data)
 		local room = player:getRoom()
 		if event == sgs.TargetSpecified then
 			local use = data:toCardUse()
 			if use.card and use.card:isKindOf("Slash") and use.from:hasFlag("king_buff") then
+				room:sendCompulsoryTriggerLog(player, self:objectName())
 				room:broadcastSkillInvoke(self:objectName(), math.random(3, 4))
 				local jink_table = sgs.QList2Table(player:getTag("Jink_" .. use.card:toString()):toIntList())
 				local index = 1
@@ -16780,7 +17096,8 @@ kuangxi = sgs.CreateTriggerSkill{
 	frequency = sgs.Skill_Wake,
 	on_trigger = function(self, event, player, data)
 		local room = player:getRoom()
-		if player:getMark("@kuangxi") == 0 then
+		local dying = data:toDying()
+		if dying.who:objectName() == player:objectName() and player:getMark("@kuangxi") == 0 then
 			room:sendCompulsoryTriggerLog(player, self:objectName())
 			room:broadcastSkillInvoke(self:objectName())
 			room:doLightbox("image=image/animate/kuangxi.png", 3000)
@@ -16788,6 +17105,7 @@ kuangxi = sgs.CreateTriggerSkill{
 			room:getThread():delay(3000)
 			player:gainMark("@kuangxi")
 			room:addPlayerMark(player, self:objectName())
+			room:loseMaxHp(player)
 			player:throwAllCards()
 			player:drawCards(room:alivePlayerCount(), self:objectName())
 			player:gainAnExtraTurn()
@@ -16813,7 +17131,7 @@ REX_buff = sgs.CreateTriggerSkill{
 	on_trigger = function(self, event, player, data)
 		local room = player:getRoom()
 		local dying = data:toDying()
-		if dying.damage and dying.damage.from and dying.damage.from:objectName() ~= player:objectName()
+		if dying.damage and dying.damage.from and dying.damage.from:objectName() ~= dying.who:objectName()
 			and dying.damage.card and (dying.damage.card:isKindOf("Slash") or dying.damage.card:isKindOf("Duel"))
 			and (dying.damage.from:getGeneralName() == "REX" or dying.damage.from:getGeneral2Name() == "REX")
 			and math.random(1, 100) <= (5 + 5 * dying.damage.from:getMark("@kuangxi")) then
@@ -20054,7 +20372,7 @@ sgs.LoadTranslationTable{
 	["designer:NEPTEIGHT_ARMOR"] = "高达杀制作组",
 	["cv:NEPTEIGHT_ARMOR"] = "久我·悠人",
 	["illustrator:NEPTEIGHT_ARMOR"] = "网络图片",
-	["MERCUONE_ARMOR_DISABLED"] = "水星装甲", -- 待制图（不可选）
+	["MERCUONE_ARMOR_DISABLED"] = "水星装甲",
 	["VEETWO_ARMOR_DISABLED"] = "金星装甲",
 	["EARTHREE_ARMOR_DISABLED"] = "地球装甲",
 	["MARSFOUR_ARMOR_DISABLED"] = "火星装甲",
@@ -20062,6 +20380,7 @@ sgs.LoadTranslationTable{
 	["SATURNIX_ARMOR_DISABLED"] = "土星装甲",
 	["URAVEN_ARMOR_DISABLED"] = "天王星装甲",
 	["NEPTEIGHT_ARMOR_DISABLED"] = "海王星装甲",
+	
 	["zabing_core"] = "支援机",
 	[":zabing_core"] = "<行星系统>\n\z
 	第一回合起，出牌阶段限一次，你可以从八大行星装甲中召唤一台待机的装甲作为支援机出击，原出击的装甲待机。\n\z
@@ -20072,6 +20391,12 @@ sgs.LoadTranslationTable{
 	["#CORE_CHANGE"] = "%from 进行“<b><font color='DodgerBlue'>核心转换</font></b>”，合体为 %arg",
 	["#LIMITED_CHANGE"] = "%from 进行“<b><font color='#E02424'>限制转换</font></b>”，召唤了 %arg 作为支援机出击！",
 	["@gongzhuan"] = "<b><font color='#E02424'>限制转换</font></b>：你想弃置一张牌发动技能“攻转”强制召唤装甲吗？",
+	
+	["core_diheng"] = "地衡",
+	[":core_diheng"] = "每名角色的回合內限两次，当你使用或打出一张非转化的基本牌结算后，你可以立即使用一张非转化的基本牌，此牌指定目标后，你摸一张牌。出牌阶段限一次，你可以弃置一张【挡】，若如此做，你本回合使用的下一张普通【射击】视为贯穿【射击】且造成的伤害+1。",
+	["core_dihengcard"] = "地衡",
+	["@core_diheng"] = "你想发动技能“地衡”立即使用一张基本牌吗？",
+	["#core_diheng_damage"] = "%from 发动了“%arg”，本回合使用的下一张普通【射击】视为贯穿【射击】且造成的伤害+1。",
 	["core_dijia"] = "地甲",
 	[":core_dijia"] = "<b><font color='#00BFA5'>登场技，</font></b><b><font color='DodgerBlue'>①通常召唤时</font></b>：你可以立即将一张手牌当【射击】使用（不计入次数限制）；\n\z
 	<b><font color='#E02424'>②限制转换时</font></b>：你可以立即使用一张非转化的基本牌，此牌指定目标后，你摸一张牌。\n\z
@@ -20080,11 +20405,20 @@ sgs.LoadTranslationTable{
 	["@core_dijia"] = "<b><font color='DodgerBlue'>通常召唤</font></b>：你想发动技能“地甲”立即将一张手牌当【射击】使用吗？",
 	["~core_dijia"] = "选择手牌→选择目标→确定",
 	["@core_dijia_2"] = "<b><font color='#E02424'>限制转换</font></b>：你想发动技能“地甲”立即使用一张基本牌吗？",
-	["core_diheng"] = "地衡",
-	[":core_diheng"] = "每名角色的回合內限两次，当你使用或打出一张基本牌结算后，你可以立即使用一张非转化的基本牌，此牌指定目标后，你摸一张牌。出牌阶段限一次，你可以弃置一张【挡】，若如此做，你本回合使用的下一张普通【射击】视为贯穿【射击】且造成的伤害+1。",
-	["core_dihengcard"] = "地衡",
-	["@core_diheng"] = "你想发动技能“地衡”立即使用一张基本牌吗？",
-	["#core_diheng_damage"] = "%from 发动了“%arg”，本回合使用的下一张普通【射击】视为贯穿【射击】且造成的伤害+1。",
+	
+	["core_huochong"] = "火冲",
+	[":core_huochong"] = "你可以将两张手牌当火【杀】使用，若转化牌的<b><font color='red'>红色</font></b>牌数量为：一张，此牌指定目标后，你弃置其一张手牌；两张，此牌造成的伤害+1。你可以将一张【挡】和另一张<b>黑色</b>手牌当反击【挡】使用。",
+	["core_huochongcard"] = "火冲",
+	["core_huojia"] = "火甲",
+	[":core_huojia"] = "<b><font color='#00BFA5'>登场技，</font></b><b><font color='DodgerBlue'>①通常召唤时</font></b>：你可以立即将一张手牌当【杀】使用（不计入次数限制）；\n\z
+	<b><font color='#E02424'>②限制转换时</font></b>：你可以立即将一张<b><font color='red'>红色</font></b>手牌当火【杀】使用，此牌指定目标后，你弃置其一张手牌。\n\z
+	<b><font color='blue'>锁定技，</font></b>若你的装备区没有-1坐骑，你与其他角色的距离-1。",
+	["core_huojiacard"] = "火甲",
+	["core_huojiacard_2"] = "火甲",
+	["@core_huojia"] = "<b><font color='DodgerBlue'>通常召唤</font></b>：你想发动技能“火甲”立即将一张手牌当【杀】使用吗？",
+	["~core_huojia"] = "选择手牌→选择目标→确定",
+	["@core_huojia_2"] = "<b><font color='#E02424'>限制转换</font></b>：你想发动技能“火甲”立即将一张<b><font color='red'>红色</font></b>手牌当火【杀】使用吗？",
+	["~core_huojia2"] = "选择<b><font color='red'>红色</font></b>手牌→选择目标→确定",
 	
 	["$gongzhuan1"] = "コアチェンジ…ドッキング、ゴー!",
 	["$gongzhuan2"] = "コアチェンジ!",
@@ -20145,6 +20479,12 @@ sgs.LoadTranslationTable{
 	["$gongzhuan57"] = "ネプチューンtoジュピター!",
 	["$gongzhuan58"] = "ネプチューンtoサターン!",
 	["$gongzhuan59"] = "ネプチューンtoウラヌス!",
+	["$core_diheng1"] = "ここから先は通さない",
+	["$core_diheng2"] = "出力、最大!",
+	["$core_dijia"] = "来い!アースアーマー!",
+	["$core_huochong1"] = "接近戦ならこいつで!",
+	["$core_huochong2"] = "これで、終わりだ!",
+	["$core_huojia"] = "行け!マーズアーマー!",
 	
 	["G_SELF"] = "G-SELF",
 	["G_SELF_SPACE"] = "G-SELF",
