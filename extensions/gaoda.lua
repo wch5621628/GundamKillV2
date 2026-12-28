@@ -18,6 +18,7 @@ lucky_card = true --扭蛋、彩蛋模式（游戏开始时随机选定一张游
 zy_system = false --昼夜系统（60%常|20%昼：判定牌♣视为♦|20%夜：判定牌♥视为♠）
 zabing_system = true --支援机系统（详阅zabing.lua）
 hide_sgs_generals = true --在武将一览隐藏源码自带武将
+fix_return_to_menu_crash = true --使用lua修复太阳神三国杀返回主菜单闪退的bug，如想通过源码修复，则修改/src/server/room.cpp中Room::resetAI函数，在delete smart_ai;前新增前置条件，即 if (!smart_ai->inherits("LuaAI")) delete smart_ai;
 
 -- 仅在程序首次启动时在武将一览隐藏源码自带武将（保留自定义包）
 if hide_sgs_generals and not sgs.Sanguosha:property("DoneLoading"):toBool() then
@@ -39,6 +40,38 @@ if hide_sgs_generals and not sgs.Sanguosha:property("DoneLoading"):toBool() then
 			general:setParent(holder)
 		end
 	end
+end
+
+-- 修复 Room::changeHero / 小型场景 resetAI 导致的 LuaAI 二次释放闪退（仅在房间 AI Lua 环境中生效）
+if fix_return_to_menu_crash and sgs.Sanguosha:property("DoneLoading"):toBool() and sgs and sgs.LuaAI and not _G.__qsgs_luaai_patched then
+	_G.__qsgs_luaai_patched = true
+	local orig_LuaAI = sgs.LuaAI
+	local deleted_lua_ais = {}
+
+	local function patchLuaAIGc(lua_ai)
+		local mt = debug and debug.getmetatable and debug.getmetatable(lua_ai)
+		if mt and mt.__gc and not mt.__qsgs_gc_patched then
+			local orig_gc = mt.__gc
+			mt.__qsgs_gc_patched = true
+			mt.__gc = function(ud)
+				if not deleted_lua_ais[ud] then
+					orig_gc(ud)
+				end
+			end
+		end
+	end
+
+	rawset(sgs, "LuaAI", function(player)
+		if sgs.ais and player then
+			local old_ai = sgs.ais[player:objectName()]
+			if old_ai and old_ai.lua_ai then
+				deleted_lua_ais[old_ai.lua_ai] = true
+			end
+		end
+		local lua_ai = orig_LuaAI(player)
+		patchLuaAIGc(lua_ai)
+		return lua_ai
+	end)
 end
 
 function file_exists(name)
