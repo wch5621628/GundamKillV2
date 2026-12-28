@@ -17,9 +17,10 @@ g_skin = true --皮肤系统
 lucky_card = true --扭蛋、彩蛋模式（游戏开始时随机选定一张游戏牌，当玩家使用同名同花色同点数的牌时，获得一枚G币并播放妖梦gif）、每日奖励
 zy_system = false --昼夜系统（60%常|20%昼：判定牌♣视为♦|20%夜：判定牌♥视为♠）
 zabing_system = true --支援机系统（详阅zabing.lua）
+hide_sgs_generals = true --在武将一览隐藏源码自带武将
 
 -- 仅在程序首次启动时在武将一览隐藏源码自带武将（保留自定义包）
-if not sgs.Sanguosha:property("DoneLoading"):toBool() then
+if hide_sgs_generals and not sgs.Sanguosha:property("DoneLoading"):toBool() then
 	-- 自定义包白名单
 	local keep_packages = {
 		gaoda = true,
@@ -1722,7 +1723,6 @@ skinrecord = sgs.CreateTriggerSkill{
 }
 
 --【扭蛋、彩蛋模式】（续页底）
-
 if lucky_card then
 	itemshow = sgs.General(extension, "itemshow", "", 0, true, true, false)
 	itemshow:setGender(sgs.General_Sexless)
@@ -2300,6 +2300,7 @@ luckyrecord = sgs.CreateTriggerSkill{
 --text: 展示文字
 --speech: 朗读文字（填"poi"则朗读"poi"；填""则不朗读；nil则朗读text）
 --startup_voice：是否播放高达杀启动音（true播放）
+--[[
 function printCmdPrompt(text, speech, startup_voice)
 	local speak_text = speech or string.gsub(text, "\n", ",")
 	text = string.gsub(text, "\n", "& echo.")
@@ -2378,6 +2379,7 @@ function printCmdPrompt(text, speech, startup_voice)
 	--os.remove(fname .. ".bat")
 	--os.remove(sppname .. ".bat")
 end
+]]
 
 --【每日奖励】
 --60%：G币×1	40%：G币×5
@@ -2792,6 +2794,113 @@ gdsdebug = sgs.CreateTriggerSkill{
 	end
 }
 
+-- 单机/联机通用：静默同步翻译表
+local function utf8ToHex(str)
+	return (str:gsub(".", function(c)
+		return string.format("%02x", string.byte(c))
+	end))
+end
+
+local function hexToUtf8(hex)
+	return (hex:gsub("..", function(cc)
+		return string.char(tonumber(cc, 16))
+	end))
+end
+
+dyntranslate = sgs.CreateZeroCardViewAsSkill{
+	name = "dyntranslate",
+	view_as = function(self)
+		return nil
+	end,
+	enabled_at_play = function(self, player)
+		return false
+	end,
+	enabled_at_response = function(self, player, pattern)
+		if sgs.Self and pattern == "@@dyntranslate" then
+			local key = sgs.Self:property("dyntrans_key"):toString()
+			if key ~= "" then
+				local valHex = sgs.Self:property("dyntrans_val"):toString()
+				sgs.Self:setProperty("dyntrans_key", sgs.QVariant(""))
+				sgs.Self:setProperty("dyntrans_val", sgs.QVariant(""))
+				sgs.Sanguosha:addTranslationEntry(key, hexToUtf8(valHex))
+			end
+		end
+		return false
+	end
+}
+
+-- 广播更新翻译表
+function BroadcastTranslationEntry(room, key, value)
+	-- 先更新服务端自身翻译表
+	sgs.Sanguosha:addTranslationEntry(key, value)
+
+	local valHex = utf8ToHex(value)
+
+	-- 逐一静默同步到房内所有真人客户端（含房主，跳过 AI 机器人）
+	for _, p in sgs.qlist(room:getAllPlayers(true)) do
+		if p:getState() == "online" or p:getState() == "trust" then
+			local was_trust = (p:getState() == "trust")
+			if was_trust then
+				room:setPlayerProperty(p, "state", sgs.QVariant("online"))
+			end
+			room:notifyProperty(p, p, "dyntrans_key", key)
+			room:notifyProperty(p, p, "dyntrans_val", valHex)
+			room:askForUseCard(p, "@@dyntranslate", ".")
+			if was_trust then
+				room:setPlayerProperty(p, "state", sgs.QVariant("trust"))
+			end
+		end
+	end
+end
+
+-- 动态描述刷新技能
+function ChangeCheck(player)
+	local room = player:getRoom()
+	for _, skill in sgs.qlist(player:getVisibleSkillList()) do
+		if not skill:isAttachedLordSkill() then
+			local json = require("json")
+			local jsonValue = {
+				4, --S_GAME_EVENT_DETACH_SKILL
+				player:objectName(),
+				skill:objectName()
+			}
+			room:doBroadcastNotify(sgs.CommandType.S_COMMAND_LOG_EVENT, json.encode(jsonValue))
+			
+			jsonValue = {
+				6, --S_GAME_EVENT_ADD_SKILL
+				player:objectName(),
+				skill:objectName()
+			}
+			room:doBroadcastNotify(sgs.CommandType.S_COMMAND_LOG_EVENT, json.encode(jsonValue))
+			
+			room:doNotify(player, sgs.CommandType.S_COMMAND_ATTACH_SKILL, sgs.QVariant(skill:objectName()))
+		end
+	end
+	resumeHuaShen(player)
+end
+
+--===============↓↓转换技自定义函数↓↓===============--
+function ChangeNumber(m, n)
+	if m > n then
+		return m - n
+	end
+	return m
+end
+
+-- 转换技动态描述（单机/联机通用）
+function ChangeSkill(self, room, player, wrong_number, max_number)
+	if max_number == nil then max_number = 2 end
+	if wrong_number == nil then wrong_number = 1 end
+	room:addPlayerMark(player, self:objectName())
+	room:setPlayerMark(player, self:objectName(), ChangeNumber(player:getMark(self:objectName()), max_number))
+	local key = ":" .. self:objectName()
+	local value = sgs.Sanguosha:translate(key .. ChangeNumber(player:getMark(self:objectName()) + wrong_number, max_number))
+	BroadcastTranslationEntry(room, key, value)
+	ChangeCheck(player)
+	return player:getMark(self:objectName())
+end
+--===============↑↑转换技自定义函数↑↑===============--
+
 local skills = sgs.SkillList()
 if not sgs.Sanguosha:getSkill("gdsrule") then skills:append(gdsrule) end
 if not sgs.Sanguosha:getSkill("gdsvoice") then skills:append(gdsvoice) end
@@ -2816,6 +2925,7 @@ if not sgs.Sanguosha:getSkill("zabing") then skills:append(zabing) end
 if not sgs.Sanguosha:getSkill("zabing_core") then skills:append(zabing_core) end -- 核心高达
 if not sgs.Sanguosha:getSkill("zabingrecord") then skills:append(zabingrecord) end
 if not sgs.Sanguosha:getSkill("gdsdebug") then skills:append(gdsdebug) end
+if not sgs.Sanguosha:getSkill("dyntranslate") then skills:append(dyntranslate) end
 sgs.Sanguosha:addSkills(skills)
 
 IIVS = sgs.General(extension, "IIVS", "OTHERS", 4, true, false)
@@ -7085,26 +7195,18 @@ mingjingzhishui = sgs.CreateTriggerSkill{
 	end
 }
 
---“奥义”动态描述
+--“奥义”动态描述（单机/联机通用）
 AoyiTranslate = function(player, skillname)
 	local room = player:getRoom()
-	local ip = room:getOwner():getIp()
-	if ip ~= "" and string.find(ip, "127.0.0.1") then --ZY奆神说：联机状态时动态描述无效
-		local value = sgs.Sanguosha:translate(":" .. skillname)
-		if skillname == "aoyi" then
-			value = string.gsub(value, "#ff3300", "grey", 1)
-		elseif skillname == "m_aoyi" then
-			value = string.gsub(value, "#9933ff", "grey", 1)
-		end
-		sgs.Sanguosha:addTranslationEntry(":" .. skillname, value)
-		--[[
-		room:detachSkillFromPlayer(player, skillname, true)
-		player:addSkill(skillname)
-		room:attachSkillToPlayer(player, skillname)
-		resumeHuaShen(player)
-		]]
-		ChangeCheck(player)
+	local key = ":" .. skillname
+	local value = sgs.Sanguosha:translate(key)
+	if skillname == "aoyi" then
+		value = string.gsub(value, "#ff3300", "grey", 1)
+	elseif skillname == "m_aoyi" then
+		value = string.gsub(value, "#9933ff", "grey", 1)
 	end
+	BroadcastTranslationEntry(room, key, value)
+	ChangeCheck(player)
 end
 
 --“石破天惊拳”动态头像
@@ -17846,56 +17948,6 @@ VVVI:addSkill(canguang)
 VVVI:addSkill(qiefu)
 
 --感谢ZY奆神写维尔基斯和焰龙号的lua
---===============↓↓转换技自定义函数↓↓===============--
-function ChangeNumber(m, n)
-	if m > n then
-		return m - n
-	end
-	return m
-end
-
---动态描述
-function ChangeCheck(player)
-	local room = player:getRoom()
-	for _, skill in sgs.qlist(player:getVisibleSkillList()) do
-		if not skill:isAttachedLordSkill() then
-			local json = require("json")
-			local jsonValue = {
-				4, --S_GAME_EVENT_DETACH_SKILL
-				player:objectName(),
-				skill:objectName()
-			}
-			room:doBroadcastNotify(sgs.CommandType.S_COMMAND_LOG_EVENT, json.encode(jsonValue))
-			
-			jsonValue = {
-				6, --S_GAME_EVENT_ADD_SKILL
-				player:objectName(),
-				skill:objectName()
-			}
-			room:doBroadcastNotify(sgs.CommandType.S_COMMAND_LOG_EVENT, json.encode(jsonValue))
-			
-			room:doNotify(player, sgs.CommandType.S_COMMAND_ATTACH_SKILL, sgs.QVariant(skill:objectName()))
-		end
-	end
-	resumeHuaShen(player)
-end
-
-function ChangeSkill(self, room, player, wrong_number, max_number)
-	if max_number == nil then max_number = 2 end
-	if wrong_number == nil then wrong_number = 1 end
-	room:addPlayerMark(player, self:objectName())
-	room:setPlayerMark(player, self:objectName(), ChangeNumber(player:getMark(self:objectName()), max_number))
-	local ip = room:getOwner():getIp()
-	if ip ~= "" and string.find(ip, "127.0.0.1") then --ZY奆神说：联机状态时动态描述无效
-		--sgs.Sanguosha:addTranslationEntry(":"..self:objectName(), ""..string.gsub(sgs.Sanguosha:translate(":"..self:objectName()), sgs.Sanguosha:translate(":"..self:objectName()), sgs.Sanguosha:translate(":"..self:objectName()..ChangeNumber(player:getMark(self:objectName()) + wrong_number, max_number))))
-		sgs.Sanguosha:addTranslationEntry(":"..self:objectName(), sgs.Sanguosha:translate(":"..self:objectName()..ChangeNumber(player:getMark(self:objectName()) + wrong_number, max_number)))
-		ChangeCheck(player)
-	end
-	--room:removePlayerMark(player, "@ChangeSkill"..ChangeNumber(player:getMark(self:objectName()) + max_number - 1 + wrong_number, max_number))
-	--room:addPlayerMark(player, "@ChangeSkill"..ChangeNumber(player:getMark(self:objectName()) + max_number - wrong_number, max_number))
-	return player:getMark(self:objectName())
-end
---===============↑↑转换技自定义函数↑↑===============--
 
 --===============↓↓联动技自定义函数↓↓===============--
 function AwakenSkill(self, room, player, int, skills, skill_name, awaken_mark)
