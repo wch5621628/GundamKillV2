@@ -1,12 +1,20 @@
 module("extensions.boss", package.seeall)
 extension = sgs.Package("boss", sgs.Package_GeneralPack)
 
-function gainItems(...)
-	return extensions.gaoda.gainItems(...)
-end
-
 function getWinner(...)
 	return extensions.gaoda.getWinner(...)
+end
+
+function fixSkillButtonOrder(...)
+	return extensions.gaoda.fixSkillButtonOrder(...)
+end
+
+function generalName2BGM(...)
+	return extensions.gaoda.generalName2BGM(...)
+end
+
+function gainItems(...)
+	return extensions.gaoda.gainItems(...)
 end
 
 --灭绝爆发
@@ -101,7 +109,7 @@ _mini_2_skill = sgs.CreateTriggerSkill{
 	end
 }
 
--- 剧情效果：巴巴托斯会复活两次，第一次复活变身8/8天狼并获得技能“狂骨”，第二次复活变身12/12帝王并获得技能“血祭”
+-- 剧情效果：巴巴托斯会复活两次，第一次复活变身6/6天狼并获得技能“狂骨”，第二次复活变身8/8帝王并获得技能“血祭”
 -- 反贼胜利可以拿10个G币，主公胜利不会拿（BOSS强度都让你嗨翻天了，还想当BOSS骗G币？）
 _mini_3_skill = sgs.CreateTriggerSkill{
 	name = "_mini_3_skill",
@@ -130,11 +138,18 @@ _mini_3_skill = sgs.CreateTriggerSkill{
 				end
 			else
 				if player:getGeneralName() == "BARBATOS" then
+					local name = generalName2BGM("LUPUS")
+					ChangeBGM(name, room)
+					local log = sgs.LogMessage()
+					log.type = "#BGM"
+					log.arg = (name == "background") and "BGM0" or name
+					room:sendLog(log)
 					room:changeHero(player, "LUPUS", true, true, false, true)
-					room:setPlayerProperty(player, "maxhp", sgs.QVariant(8))
-					room:setPlayerProperty(player, "hp", sgs.QVariant(8))
+					fixSkillButtonOrder(room, player)
+					room:setPlayerProperty(player, "maxhp", sgs.QVariant(6))
+					room:setPlayerProperty(player, "hp", sgs.QVariant(6))
 					player:throwAllCards()
-					player:drawCards(8)
+					player:drawCards(6)
 					if not player:faceUp() then
 						player:turnOver()
 					end
@@ -145,10 +160,11 @@ _mini_3_skill = sgs.CreateTriggerSkill{
 					return true
 				elseif player:getGeneralName() == "LUPUS" then
 					room:changeHero(player, "REX", true, true, false, true)
-					room:setPlayerProperty(player, "maxhp", sgs.QVariant(12))
-					room:setPlayerProperty(player, "hp", sgs.QVariant(12))
+					fixSkillButtonOrder(room, player)
+					room:setPlayerProperty(player, "maxhp", sgs.QVariant(8))
+					room:setPlayerProperty(player, "hp", sgs.QVariant(8))
 					player:throwAllCards()
-					player:drawCards(12)
+					player:drawCards(8)
 					if not player:faceUp() then
 						player:turnOver()
 					end
@@ -183,6 +199,7 @@ _mini_4_skill = sgs.CreateTriggerSkill{
 				if a:objectName() == player:objectName() then
 					room:setPlayerFlag(player, "_mini_4_destiny")
 					room:changeHero(b, "LEGEND", true, true, false, true)
+					fixSkillButtonOrder(room, b)
 					b:drawCards(4)
 					if not b:faceUp() then
 						b:turnOver()
@@ -194,6 +211,7 @@ _mini_4_skill = sgs.CreateTriggerSkill{
 				elseif b:objectName() == player:objectName() then
 					room:setPlayerFlag(player, "_mini_4_legend")
 					room:changeHero(a, "DESTINY", true, true, false, true)
+					fixSkillButtonOrder(room, a)
 					a:drawCards(4)
 					if not a:faceUp() then
 						a:turnOver()
@@ -204,6 +222,7 @@ _mini_4_skill = sgs.CreateTriggerSkill{
 					return true
 				else
 					room:changeHero(a, "DESTINY", true, true, false, true)
+					fixSkillButtonOrder(room, a)
 					a:drawCards(4)
 					if not a:faceUp() then
 						a:turnOver()
@@ -213,6 +232,7 @@ _mini_4_skill = sgs.CreateTriggerSkill{
 					end
 					
 					room:changeHero(b, "LEGEND", true, true, false, true)
+					fixSkillButtonOrder(room, b)
 					b:drawCards(4)
 					if not b:faceUp() then
 						b:turnOver()
@@ -233,6 +253,7 @@ _mini_4_skill = sgs.CreateTriggerSkill{
 			if player:hasFlag("_mini_4_destiny") then
 				room:setPlayerFlag(player, "-_mini_4_destiny")
 				room:changeHero(player, "DESTINY", true, true, false, true)
+				fixSkillButtonOrder(room, player)
 				player:throwAllCards()
 				player:drawCards(4)
 				if not player:faceUp() then
@@ -245,6 +266,7 @@ _mini_4_skill = sgs.CreateTriggerSkill{
 			elseif player:hasFlag("_mini_4_legend") then
 				room:setPlayerFlag(player, "-_mini_4_legend")
 				room:changeHero(player, "LEGEND", true, true, false, true)
+				fixSkillButtonOrder(room, player)
 				player:throwAllCards()
 				player:drawCards(4)
 				if not player:faceUp() then

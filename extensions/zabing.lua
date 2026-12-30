@@ -16,6 +16,10 @@
 module("extensions.zabing", package.seeall)
 extension = sgs.Package("zabing")
 
+function fixSkillButtonOrder(...)
+	return extensions.gaoda.fixSkillButtonOrder(...)
+end
+
 ZAKU = sgs.General(extension, "ZAKU", "", 5, true, true)
 ZAKU:setGender(sgs.General_Neuter)
 
@@ -36,6 +40,7 @@ dangqiang = sgs.CreateTriggerSkill
 			room:setPlayerMark(player, "@zb_full5_re0", 1)
 			local maxhp = player:getMaxHp()
 			room:changeHero(player, "", false, false, true, false)
+			fixSkillButtonOrder(room, player)
 			room:setPlayerProperty(player, "maxhp", sgs.QVariant(maxhp))
 			room:setEmotion(player, "skill_nullify")
 			return true
@@ -228,6 +233,7 @@ fuxicard = sgs.CreateSkillCard
 		room:setPlayerMark(use.from, "@zb_full5_re0", 1)
 		local maxhp = use.from:getMaxHp()
 		room:changeHero(use.from, "", false, false, true, false)
+		fixSkillButtonOrder(room, use.from)
 		room:setPlayerProperty(use.from, "maxhp", sgs.QVariant(maxhp))
 		room:addPlayerMark(use.to:first(), "fuxi")
 	end

@@ -369,6 +369,37 @@ function IntList2CardList(ids)
 	return cards
 end]]-- Useful functions
 
+-- 修复 Room::changeHero 后客户端技能按钮因 QSet 乱序的问题
+function fixSkillButtonOrder(room, player)
+	local ordered = {}
+	local seen = {}
+	local function collect(skill_list)
+		for _, skill in sgs.qlist(skill_list) do
+			local name = skill:objectName()
+			if not seen[name]
+				and player:hasSkill(name, true)
+				and not skill:isAttachedLordSkill()
+				and not skill:inherits("SPConvertSkill")
+				and (not skill:isLordSkill() or player:hasLordSkill(name, true)) then
+				seen[name] = true
+				table.insert(ordered, name)
+			end
+		end
+	end
+
+	if player:getGeneral() then
+		collect(player:getGeneral():getVisibleSkillList())
+	end
+	if player:getGeneral2() then
+		collect(player:getGeneral2():getVisibleSkillList())
+	end
+	collect(player:getVisibleSkillList()) -- 后天获得的普通技能排在最后
+
+	for _, name in ipairs(ordered) do
+		room:doNotify(player, sgs.CommandType.S_COMMAND_UPDATE_SKILL, sgs.QVariant(name))
+	end
+end
+
 --===============↓↓For FA_UNICORN Use↓↓===============--
 hasEquipArea = function(player, name)
 	if (name == "treasure" and (Set(sgs.Sanguosha:getBanPackages()))["limitation_broken"] and (Set(sgs.Sanguosha:getBanPackages()))["gundamcard"])
@@ -621,7 +652,7 @@ generalName2BGM = function(name)
 		{"BGM37", "VVVI"},
 		{"BGM38", "SHAMBLO"},
 		{"BGM39", "VILLKISS", "ENRYUGO"},
-		{"BGM"..math.random(40, 41), "CORE"},
+		{"BGM"..math.random(40, 41), "CORE", "CORE_MERCUONE", "CORE_VEETWO", "CORE_EARTHREE", "CORE_MARSFOUR", "CORE_JUPITIVE", "CORE_SATURNIX", "CORE_URAVEN", "CORE_NEPTEIGHT"},
 		
 		{"BGM"..math.random(98, 99), "itemshow"}
 	}
@@ -739,6 +770,7 @@ if auto_backdrop then
 	local index = math.random(n)
 	if n == 0 then index = "" end
 	sgs.SetConfig("BackgroundImage", "image/system/backdrop/new-version"..index..".jpg")
+	--ChangeBg("all", "LiveBg1")
 end
 
 --【开场对白】
@@ -2602,6 +2634,7 @@ zabingcard = sgs.CreateSkillCard{
 				local maxhp = source:getMaxHp()
 				local hp = source:getHp()
 				room:changeHero(source, general_name, false, false, true, false)
+				fixSkillButtonOrder(room, source)
 				room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
 				room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
 				-- 核心高达
@@ -2746,6 +2779,7 @@ function zbHpProcess(player)
 					local maxhp = player:getMaxHp()
 					local hp = player:getHp()
 					room:changeHero(player, "", false, false, true, false)
+					fixSkillButtonOrder(room, player)
 					room:setPlayerProperty(player, "maxhp", sgs.QVariant(maxhp))
 					room:setPlayerProperty(player, "hp", sgs.QVariant(hp))
 				else
@@ -3451,6 +3485,7 @@ bianxingcard = sgs.CreateSkillCard{
 			local maxhp = source:getMaxHp()
 			local hp = source:getHp()
 			room:changeHero(source, "ZETA", false, false, source:getGeneralName() ~= "ZETA_WR", true)
+			fixSkillButtonOrder(room, source)
 			room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
 			room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
 		elseif source:getGeneralName() == "ZETA" or source:getGeneral2Name() == "ZETA" then
@@ -3458,6 +3493,7 @@ bianxingcard = sgs.CreateSkillCard{
 			local maxhp = source:getMaxHp()
 			local hp = source:getHp()
 			room:changeHero(source, "ZETA_WR", false, false, source:getGeneralName() ~= "ZETA", true)
+			fixSkillButtonOrder(room, source)
 			room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
 			room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
 		end
@@ -4077,6 +4113,7 @@ quanwu = sgs.CreateTriggerSkill
 			stopHuashen(player)
 			room:setPlayerMark(player, "@NTD", 0)
 			room:changeHero(player, "FA_UNICORN", false, true, player:getGeneralName() ~= "UNICORN", true)
+			fixSkillButtonOrder(room, player)
 			
 			--变身后添加换肤按钮
 			if g_skin then
@@ -13057,6 +13094,7 @@ tianshizailin = sgs.CreateTriggerSkill{
 				room:setPlayerProperty(player, "general2", sgs.QVariant("EXIA"))
 			end
 			room:changeHero(player, "EXIA_R", false, false, player:getGeneralName() ~= "EXIA", true)
+			fixSkillButtonOrder(room, player)
 		end
 	end
 }
@@ -13736,6 +13774,7 @@ zhenmao = sgs.CreateTriggerSkill{
 			room:recover(player, sgs.RecoverStruct(player))
 			local x = player:getMark("@virtue_transam")
 			room:changeHero(player, "NADLEEH", false, false, player:getGeneralName() ~= "VIRTUE", true)
+			fixSkillButtonOrder(room, player)
 			room:setPlayerMark(player, "@virtue_transam", x)
 		end
 	end
@@ -13928,6 +13967,7 @@ jidongcard = sgs.CreateSkillCard{
 			local maxhp = source:getMaxHp()
 			local hp = source:getHp()
 			room:changeHero(source, "REBORNS_GUNDAM", false, false, source:getGeneralName() ~= "REBORNS_CANNON", true)
+			fixSkillButtonOrder(room, source)
 			room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
 			room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
 		
@@ -13940,6 +13980,7 @@ jidongcard = sgs.CreateSkillCard{
 			local maxhp = source:getMaxHp()
 			local hp = source:getHp()
 			room:changeHero(source, "REBORNS_CANNON", false, false, source:getGeneralName() ~= "REBORNS_GUNDAM", true)
+			fixSkillButtonOrder(room, source)
 			room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
 			room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
 		end
@@ -13991,6 +14032,7 @@ jidong = sgs.CreateTriggerSkill{
 				local maxhp = source:getMaxHp()
 				local hp = source:getHp()
 				room:changeHero(source, "REBORNS_GUNDAM", false, false, source:getGeneralName() ~= "REBORNS_CANNON", true)
+				fixSkillButtonOrder(room, source)
 				room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
 				room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
 			
@@ -14003,6 +14045,7 @@ jidong = sgs.CreateTriggerSkill{
 				local maxhp = source:getMaxHp()
 				local hp = source:getHp()
 				room:changeHero(source, "REBORNS_CANNON", false, false, source:getGeneralName() ~= "REBORNS_GUNDAM", true)
+				fixSkillButtonOrder(room, source)
 				room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
 				room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
 			end
@@ -14513,6 +14556,7 @@ liangzi = sgs.CreateTriggerSkill{
 			dummy:addSubcards(player:getPile("ren_show"))
 			room:obtainCard(player, dummy)
 			room:changeHero(player, "00QB", false, true, player:getGeneralName() ~= "00Q", true)
+			fixSkillButtonOrder(room, player)
 			if not player:hasSkill("00q_transam") then
 				room:setPlayerMark(player, "@00q_transam", 0)
 			end
@@ -16121,6 +16165,7 @@ gongzhuancard = sgs.CreateSkillCard
 		local hp = source:getHp()
 		room:changeHero(source, general_name, false, false, false, false)
 		room:changeHero(source, "", false, false, true, false)
+		fixSkillButtonOrder(room, source)
 		room:setPlayerProperty(source, "maxhp", sgs.QVariant(maxhp))
 		room:setPlayerProperty(source, "hp", sgs.QVariant(hp))
 	end
@@ -16191,6 +16236,7 @@ gongzhuan = sgs.CreateTriggerSkill{
 								local maxhp = player:getMaxHp()
 								local hp = player:getHp()
 								room:changeHero(player, general_name, false, false, true, false)
+								fixSkillButtonOrder(room, player)
 								room:setPlayerProperty(player, "maxhp", sgs.QVariant(maxhp))
 								room:setPlayerProperty(player, "hp", sgs.QVariant(hp))
 								local data1 = sgs.QVariant(general_name.."+LIMITED_CHANGE")
@@ -16608,6 +16654,23 @@ core_huojia_distance = sgs.CreateDistanceSkill{
 MARSFOUR_ARMOR:addSkill(core_huojia)
 MARSFOUR_ARMOR:addSkill(core_huojia_distance)
 extension:insertRelatedSkills("core_huojia", "#core_huojia_distance")
+
+core_disabled = sgs.CreatePhaseChangeSkill{
+	name = "core_disabled",
+	on_phasechange=function(self, player)
+	end
+}
+
+MERCUONE_ARMOR_DISABLED:addSkill(core_disabled)
+if not sgs.Sanguosha:getSkill("core_disabled") then
+	VEETWO_ARMOR_DISABLED:addSkill(core_disabled)
+	EARTHREE_ARMOR_DISABLED:addSkill(core_disabled)
+	MARSFOUR_ARMOR_DISABLED:addSkill(core_disabled)
+	JUPITIVE_ARMOR_DISABLED:addSkill(core_disabled)
+	SATURNIX_ARMOR_DISABLED:addSkill(core_disabled)
+	URAVEN_ARMOR_DISABLED:addSkill(core_disabled)
+	NEPTEIGHT_ARMOR_DISABLED:addSkill(core_disabled)
+end
 
 G_SELF = sgs.General(extension, "G_SELF", "OTHERS", 4, true, false)
 G_SELF_SPACE = sgs.General(extension, "G_SELF_SPACE", "OTHERS", 4, true, true, true)
@@ -20504,6 +20567,9 @@ sgs.LoadTranslationTable{
 	["~core_huojia"] = "选择手牌→选择目标→确定",
 	["@core_huojia_2"] = "<b><font color='#E02424'>限制转换</font></b>：你想发动技能“火甲”立即将一张<b><font color='red'>红色</font></b>手牌当火【杀】使用吗？",
 	["~core_huojia2"] = "选择<b><font color='red'>红色</font></b>手牌→选择目标→确定",
+	
+	["core_disabled"] = "非可选项",
+	[":core_disabled"] = "点击则取消发动技能",
 	
 	["$gongzhuan1"] = "コアチェンジ…ドッキング、ゴー!",
 	["$gongzhuan2"] = "コアチェンジ!",

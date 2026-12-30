@@ -2,6 +2,7 @@ local raw_toast = package.loadlib("./qsgsplugin.dll", "show_hello_toast")
 local raw_play = package.loadlib("./qsgsplugin.dll", "play_emotion")
 local raw_audio = package.loadlib("./qsgsplugin.dll", "play_audio")
 local raw_change_bgm = package.loadlib("./qsgsplugin.dll", "change_bgm")
+local raw_change_bg = package.loadlib("./qsgsplugin.dll", "change_bg")
 
 local function getTempFilePath(filename)
     local tmp = os.getenv("TEMP") or os.getenv("TMP") or "."
@@ -109,11 +110,48 @@ local function ChangeBGM(bgm, volume, room)
     writeAndInvoke(raw_change_bgm, "qsgs_bgm.utf8", payload)
 end
 
+-- 动态背景函数
+-- target: "menu"（主菜单） / "table"（局内牌桌） / "all"（两者同时）
+-- path:   支持 .mp4 / .jpg / .jpeg / .png（传 "." 或 "stop" 恢复原静态背景）
+-- loop:   可选（仅 .mp4 生效）：
+--           true / nil      -> 循环播放（默认）
+--           false / "once"  -> 单次播放（播完停留在最后一帧）
+--           "once_restore"  -> 单次播放（播完自动恢复原静态背景）
+-- room:   可选，联机局内传入 room 同步全房玩家（可省略 loop 直接写 ChangeBg("table", path, room)）
+local function ChangeBg(target, path, loop, room)
+    if not path or path == "" then return end
+    if type(loop) == "userdata" then
+        room = loop
+        loop = nil
+    end
+
+    local tgt = tostring(target or "menu")
+    local payload = tgt .. "|" .. tostring(path)
+    if loop ~= nil then
+        local mode
+        if loop == false or loop == "once" or loop == "noloop" or loop == 0 then
+            mode = "once"
+        elseif loop == "once_restore" or loop == "restore" then
+            mode = "once_restore"
+        else
+            mode = "loop"
+        end
+        payload = payload .. "|" .. mode
+    end
+
+    if room ~= nil then
+        room:doBroadcastNotify(sgs.CommandType.S_COMMAND_UNKNOWN, sgs.QVariant("__BG__:HEX:" .. toHex(payload)))
+        return
+    end
+    writeAndInvoke(raw_change_bg, "qsgs_bg.utf8", payload)
+end
+
 -- 显式挂到全局表 _G，方便 gaoda.lua 等其他脚本随时调用
 _G.ToastLog = ToastLog
 _G.PlayEmotion = PlayEmotion
 _G.PlayAudio = PlayAudio
 _G.ChangeBGM = ChangeBGM
+_G.ChangeBg = ChangeBg
 
 -- 仅在程序首次启动进入主菜单时触发，避免每建一局房间都重复播放
 --[[if not sgs.Sanguosha:property("DoneLoading"):toBool() then
@@ -127,5 +165,6 @@ return {
     show = ToastLog,
     play = PlayEmotion,
 	audio = PlayAudio,
-	changeBGM = ChangeBGM
+	changeBGM = ChangeBGM,
+	changeBG = ChangeBg
 }

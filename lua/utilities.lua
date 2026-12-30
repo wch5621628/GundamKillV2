@@ -63,6 +63,7 @@ function table:contains(element, compare_objectName)
 			if e == element then return true end
 		end
 	end
+	return false
 end
 
 function table:removeOne(element)
