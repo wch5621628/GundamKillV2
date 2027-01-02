@@ -5645,7 +5645,7 @@ local shengfeng_skill = {}
 shengfeng_skill.name = "shengfeng"
 table.insert(sgs.ai_skills, shengfeng_skill)
 shengfeng_skill.getTurnUseCard = function(self, inclusive)
-	if self.player:getPile("quanfa"):isEmpty() or self.player:hasUsed("#shengfeng") then return false end
+	if self.player:getPile("quanfa"):isEmpty() or self.player:hasUsed("shengfeng") then return false end
 	
 	local fire_attack = sgs.Sanguosha:cloneCard("fire_attack", sgs.Card_SuitToBeDecided, -1)
 	fire_attack:setSkillName("shengfeng")

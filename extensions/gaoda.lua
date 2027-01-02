@@ -16041,7 +16041,7 @@ shengfeng = sgs.CreateTriggerSkill{
 				room:setEmotion(player, "shengfeng")
 				room:getThread():delay(2000)
 			else
-				room:setTag("shengfeng", sgs.QVariant())
+				room:setPlayerProperty(player, "shengfeng", sgs.QVariant())
 			end
 		end
 	end
@@ -16266,6 +16266,247 @@ if not sgs.Sanguosha:getSkill("gongzhuan") then
 	CORE_URAVEN:addSkill(gongzhuan)
 	CORE_NEPTEIGHT:addSkill(gongzhuan)
 end
+
+local function coreJinlingCheck(player, card, pattern, is_play)
+	local def = player:getDefensiveHorse() -- +1 坐骑 -> 贯穿【射击】
+	local off = player:getOffensiveHorse() -- -1 坐骑 -> 扩散【射击】
+	local can_pierce, can_spread = false, false
+
+	if def and (not card or card:getSuit() == def:getSuit()) then
+		if is_play then
+			local tmp = sgs.Sanguosha:cloneCard("pierce_shoot", card and card:getSuit() or sgs.Card_NoSuit, card and card:getNumber() or 0)
+			if card then tmp:addSubcard(card) end
+			can_pierce = tmp:isAvailable(player)
+			tmp:deleteLater()
+		elseif string.find(pattern, "PierceShoot") then
+			can_pierce = true
+		end
+	end
+
+	if off and (not card or card:getSuit() == off:getSuit()) then
+		if is_play then
+			local tmp = sgs.Sanguosha:cloneCard("spread_shoot", card and card:getSuit() or sgs.Card_NoSuit, card and card:getNumber() or 0)
+			if card then tmp:addSubcard(card) end
+			can_spread = tmp:isAvailable(player)
+			tmp:deleteLater()
+		elseif string.find(pattern, "SpreadShoot") then
+			can_spread = true
+		end
+	end
+
+	return can_pierce, can_spread
+end
+
+local function parseJinlingPattern(pattern)
+	local num = tonumber(string.match(pattern or "", "^@@core_jinling(%d+)$"))
+	if not num then return nil, nil end
+	local kind = math.floor(num / 10000)
+	local id = num % 10000
+	if kind == 1 then
+		return "pierce_shoot", id
+	elseif kind == 2 then
+		return "spread_shoot", id
+	end
+	return nil, nil
+end
+
+-- 当 +1 与 -1 坐骑同花色时，用于出牌阶段二选一（贯穿 / 扩散）
+core_jinling_select = sgs.CreateSkillCard{
+	name = "core_jinling_select",
+	target_fixed = true,
+	will_throw = false,
+	mute = true,
+	handling_method = sgs.Card_MethodNone,
+	on_use = function(self, room, source, targets)
+		local id = self:getSubcards():first()
+		local choice = room:askForChoice(source, "core_jinling", "pierce_shoot+spread_shoot")
+		local code = ((choice == "pierce_shoot") and 1 or 2) * 10000 + id
+		room:askForUseCard(source, "@@core_jinling" .. code, "@core_jinling_" .. choice)
+	end
+}
+
+core_jinlingvs = sgs.CreateViewAsSkill{
+	name = "core_jinling",
+	n = 1,
+	response_or_use = true,
+	view_filter = function(self, selected, to_select)
+		if #selected > 0 or to_select:isEquipped() or to_select:hasFlag("using") then
+			return false
+		end
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern() or ""
+		if parseJinlingPattern(pattern) then
+			return false
+		end
+		local is_play = (sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_PLAY)
+		local can_pierce, can_spread = coreJinlingCheck(sgs.Self, to_select, pattern, is_play)
+		return can_pierce or can_spread
+	end,
+	view_as = function(self, cards)
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern() or ""
+		local chosen_name, chosen_id = parseJinlingPattern(pattern)
+		if chosen_name then
+			if #cards ~= 0 then return nil end
+			local sub = sgs.Sanguosha:getCard(chosen_id)
+			if not sub then return nil end
+			local acard = sgs.Sanguosha:cloneCard(chosen_name, sub:getSuit(), sub:getNumber())
+			acard:addSubcard(chosen_id)
+			acard:setSkillName("core_jinlingcard")
+			return acard
+		end
+
+		if #cards ~= 1 then return nil end
+		local card = cards[1]
+		local is_play = (sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_PLAY)
+		local can_pierce, can_spread = coreJinlingCheck(sgs.Self, card, pattern, is_play)
+
+		if can_pierce and can_spread and is_play then
+			local sel = core_jinling_select:clone()
+			sel:addSubcard(card)
+			return sel
+		elseif can_pierce then
+			local acard = sgs.Sanguosha:cloneCard("pierce_shoot", card:getSuit(), card:getNumber())
+			acard:addSubcard(card)
+			acard:setSkillName("core_jinlingcard")
+			return acard
+		elseif can_spread then
+			local acard = sgs.Sanguosha:cloneCard("spread_shoot", card:getSuit(), card:getNumber())
+			acard:addSubcard(card)
+			acard:setSkillName("core_jinlingcard")
+			return acard
+		end
+		return nil
+	end,
+	enabled_at_play = function(self, player)
+		local can_pierce, can_spread = coreJinlingCheck(player, nil, "", true)
+		return can_pierce or can_spread
+	end,
+	enabled_at_response = function(self, player, pattern)
+		if parseJinlingPattern(pattern) then
+			return true
+		end
+		if sgs.Sanguosha:getCurrentCardUseReason() ~= sgs.CardUseStruct_CARD_USE_REASON_RESPONSE_USE then
+			return false
+		end
+		local can_pierce, can_spread = coreJinlingCheck(player, nil, pattern, false)
+		return can_pierce or can_spread
+	end
+}
+
+core_jinling = sgs.CreateTriggerSkill{
+	name = "core_jinling",
+	events = {sgs.CardUsed, sgs.TargetSpecified},
+	view_as_skill = core_jinlingvs,
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		local use = data:toCardUse()
+		if not (use.card and (use.card:isKindOf("PierceShoot") or use.card:isKindOf("SpreadShoot")) and use.card:getSkillName() == "core_jinlingcard") then
+			return false
+		end
+		if event == sgs.CardUsed then
+			if use.card:isKindOf("PierceShoot") then
+				room:broadcastSkillInvoke(self:objectName(), 1)
+			else
+				room:broadcastSkillInvoke(self:objectName(), 2)
+			end
+		elseif event == sgs.TargetSpecified then
+			local n = use.to:length()
+			if n > 0 then
+				player:drawCards(n, self:objectName())
+			end
+		end
+	end
+}
+
+core_jinling_targetmod = sgs.CreateTargetModSkill{
+	name = "#core_jinling_targetmod",
+	pattern = "Shoot,PierceShoot,SpreadShoot",
+	residue_func = function(self, player, card)
+		if player and player:hasSkill("core_jinling") then
+			return 1
+		end
+		return 0
+	end
+}
+
+CORE_VEETWO:addSkill(core_jinling)
+CORE_VEETWO:addSkill(core_jinling_targetmod)
+extension:insertRelatedSkills("core_jinling", "#core_jinling_targetmod")
+
+core_jinjiavs = sgs.CreateOneCardViewAsSkill{
+	name = "core_jinjia",
+	view_filter = function(self, card)
+		if card:isEquipped() then return false end
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+		if pattern == "@@core_jinjia2" then
+			return card:isBlack()
+		end
+		return true
+	end,
+	view_as = function(self, card)
+		local pattern = sgs.Sanguosha:getCurrentCardUsePattern()
+		local acard = sgs.Sanguosha:cloneCard("spread_shoot", card:getSuit(), card:getNumber())
+		if pattern == "@@core_jinjia2" then
+			acard:setSkillName("core_jinjiacard_2")
+		else
+			acard:setSkillName("core_jinjiacard")
+		end
+		acard:addSubcard(card)
+		return acard
+	end,
+	enabled_at_play = function(self, player)
+		return false
+	end,
+	enabled_at_response = function(self, player, pattern)
+		return pattern == "@@core_jinjia" or pattern == "@@core_jinjia2"
+	end
+}
+
+core_jinjia = sgs.CreateTriggerSkill{
+	name = "core_jinjia",
+	events = {sgs.NonTrigger, sgs.TargetSpecified, sgs.CardUsed},
+	view_as_skill = core_jinjiavs,
+	on_trigger = function(self, event, player, data)
+		local room = player:getRoom()
+		if event == sgs.NonTrigger then
+			local signal = data:toString():split("+")
+			if signal[1] == "VEETWO_ARMOR" then
+				if signal[2] == "CORE_CHANGE" then
+					room:broadcastSkillInvoke(self:objectName())
+					room:askForUseCard(player, "@@core_jinjia", "@core_jinjia", -1, sgs.Card_MethodUse, false)
+				elseif signal[2] == "LIMITED_CHANGE" then
+					room:askForUseCard(player, "@@core_jinjia2", "@core_jinjia_2", 2)
+				end
+			end
+		elseif event == sgs.TargetSpecified then
+			local use = data:toCardUse()
+			if use.card and use.card:isKindOf("SpreadShoot") and use.card:getSkillName() == "core_jinjiacard_2" then
+				local n = use.to:length()
+				if n > 0 then
+					player:drawCards(n, self:objectName())
+				end
+			end
+		elseif event == sgs.CardUsed then
+			local use = data:toCardUse()
+			if use.card and use.card:isKindOf("SpreadShoot") and use.card:getSkillName() == "core_jinjiacard" then
+				-- shootUse 内会对非 "shoot" 的射击牌固定执行 addPlayerHistory(source, "Shoot")，此处扣回 1 次以保证“不计入次数限制”
+				room:addPlayerHistory(player, "Shoot", -1)
+			end
+		end
+	end
+}
+
+core_jinjia_distance = sgs.CreateDistanceSkill{
+	name = "#core_jinjia_distance",
+	correct_func = function(self, from, to)
+		if from and from:hasSkill("core_jinjia") and from:getOffensiveHorse() == nil then
+			return -1
+		end
+	end
+}
+
+VEETWO_ARMOR:addSkill(core_jinjia)
+VEETWO_ARMOR:addSkill(core_jinjia_distance)
+extension:insertRelatedSkills("core_jinjia", "#core_jinjia_distance")
 
 function availableBasicCard(player)
 	local use_list = {}
@@ -20540,6 +20781,23 @@ sgs.LoadTranslationTable{
 	["#LIMITED_CHANGE"] = "%from 进行“<b><font color='#E02424'>限制转换</font></b>”，召唤了 %arg 作为支援机出击！",
 	["@gongzhuan"] = "<b><font color='#E02424'>限制转换</font></b>：你想弃置一张牌发动技能“攻转”强制召唤装甲吗？",
 	
+	["core_jinling"] = "金凌",
+	[":core_jinling"] = "若你的装备区有+1/-1坐骑，你可以将一张花色与之相同的手牌当贯穿/扩散【射击】使用，此牌指定目标后，你摸等同于目标数的牌。<b><font color='blue'>锁定技，</font></b>你【射击】的额外使用次数+1。",
+	["core_jinlingcard"] = "金凌",
+	["core_jinling_select"] = "金凌",
+	["@core_jinling_pierce_shoot"] = "请选择贯穿【射击】的目标",
+	["@core_jinling_spread_shoot"] = "请选择扩散【射击】的目标",
+	["core_jinjia"] = "金甲",
+	[":core_jinjia"] = "<b><font color='#00BFA5'>登场技，</font></b><b><font color='DodgerBlue'>①通常召唤时</font></b>：你可以立即将一张手牌当扩散【射击】使用（不计入次数限制）；\n\z
+	<b><font color='#E02424'>②限制转换时</font></b>：你可以立即将一张<b>黑色</b>手牌当扩散【射击】使用，此牌指定目标后，你摸等同于目标数的牌。\n\z
+	<b><font color='blue'>锁定技，</font></b>若你的装备区没有-1坐骑，你与其他角色的距离-1。",
+	["core_jinjiacard"] = "金甲",
+	["core_jinjiacard_2"] = "金甲",
+	["@core_jinjia"] = "<b><font color='DodgerBlue'>通常召唤</font></b>：你想发动技能“金甲”立即将一张手牌当扩散【射击】使用吗？",
+	["~core_jinjia"] = "选择手牌→选择目标→确定",
+	["@core_jinjia_2"] = "<b><font color='#E02424'>限制转换</font></b>：你想发动技能“金甲”立即将一张<b>黑色</b>手牌当扩散【射击】使用吗？",
+	["~core_jinjia2"] = "选择<b><font color='black'>黑色</font></b>手牌→选择目标→确定",
+	
 	["core_diheng"] = "地衡",
 	[":core_diheng"] = "每名角色的回合內限两次，当你使用或打出一张非转化的基本牌结算后，你可以立即使用一张非转化的基本牌，此牌指定目标后，你摸一张牌。出牌阶段限一次，你可以弃置一张【挡】，若如此做，你本回合使用的下一张普通【射击】视为贯穿【射击】且造成的伤害+1。",
 	["core_dihengcard"] = "地衡",
@@ -20630,6 +20888,9 @@ sgs.LoadTranslationTable{
 	["$gongzhuan57"] = "ネプチューンtoジュピター!",
 	["$gongzhuan58"] = "ネプチューンtoサターン!",
 	["$gongzhuan59"] = "ネプチューンtoウラヌス!",
+	["$core_jinling1"] = "こいつの火力なら!",
+	["$core_jinling2"] = "一斉射撃!",
+	["$core_jinjia"] = "ヴィーナスアーマー!",
 	["$core_diheng1"] = "ここから先は通さない",
 	["$core_diheng2"] = "出力、最大!",
 	["$core_dijia"] = "来い!アースアーマー!",

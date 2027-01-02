@@ -155,7 +155,10 @@ shoot = sgs.CreateBasicCard{
 		if player:isCardLimited(self, sgs.Card_MethodUse) then
 			return false
 		end
-		return player:usedTimes("Shoot") < 1 + sgs.Sanguosha:correctCardTarget(sgs.TargetModSkill_Residue, player, self)
+		if player:getPhase() == sgs.Player_Play and sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_PLAY then
+			return player:usedTimes("Shoot") < 1 + sgs.Sanguosha:correctCardTarget(sgs.TargetModSkill_Residue, player, self)
+		end
+		return true
 	end,
 	--[[about_to_use = function(self, room, use)
 		self:cardOnUse(room, use)
@@ -200,7 +203,10 @@ pierce_shoot = sgs.CreateBasicCard{
 		if player:isCardLimited(self, sgs.Card_MethodUse) then
 			return false
 		end
-		return player:usedTimes("Shoot") < 1 + sgs.Sanguosha:correctCardTarget(sgs.TargetModSkill_Residue, player, self)
+		if player:getPhase() == sgs.Player_Play and sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_PLAY then
+			return player:usedTimes("Shoot") < 1 + sgs.Sanguosha:correctCardTarget(sgs.TargetModSkill_Residue, player, self)
+		end
+		return true
 	end,
 	about_to_use = function(self, room, use)
 		self:cardOnUse(room, use)
@@ -241,7 +247,10 @@ spread_shoot = sgs.CreateBasicCard{
 		if player:isCardLimited(self, sgs.Card_MethodUse) then
 			return false
 		end
-		return player:usedTimes("Shoot") < 1 + sgs.Sanguosha:correctCardTarget(sgs.TargetModSkill_Residue, player, self)
+		if player:getPhase() == sgs.Player_Play and sgs.Sanguosha:getCurrentCardUseReason() == sgs.CardUseStruct_CARD_USE_REASON_PLAY then
+			return player:usedTimes("Shoot") < 1 + sgs.Sanguosha:correctCardTarget(sgs.TargetModSkill_Residue, player, self)
+		end
+		return true
 	end,
 	about_to_use = function(self, room, use)
 		self:cardOnUse(room, use)
